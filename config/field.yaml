@@ -1,0 +1,63 @@
+# Field model. Units: mm, degrees. Origin = mat corner nearest the start area, +x along the
+# workbench edge, +y away from the workbench. Heading 0 = +x, 90 = +y.
+#
+# !!! PLACEHOLDER LAYOUT: estimated from the official 3D render (not from the Game Mat PDF,
+# !!! which could not be downloaded). Measure the real mat and overwrite every number
+# !!! marked "measure". Object sizes are VERIFIED from the official STL files.
+official: false
+mat: {width: 3000, height: 2000}                   # measure
+objects:                                            # VERIFIED (STL)
+  rack: {length: 930, depth: 120, levels_mm: [135, 225, 315], slot_pitch: 150}
+  workbench: {length: 675, depth: 120, top_mm: 45}
+  box: {length: 100, width: 80, height: 50, bottom_gap: 10, tunnel_width: 55}
+  cone: {base_d: 85, height: 120}
+  item: {size: 40, height: 30}
+
+# Racks: centre x/y and orientation (long axis along y). Box faces open to the -x ("W") and +x ("E") aisles.
+racks:                                              # measure
+  R1: {x: 900,  y: 1350, axis_deg: 90}
+  R2: {x: 1500, y: 1350, axis_deg: 90}
+  R3: {x: 2100, y: 1350, axis_deg: 90}
+workbench: {x: 1200, y: 300, axis_deg: 0, slots: 4, face: N}   # measure; boxes picked from the +y (north) side
+standoff: 60                # distance from a rack/workbench face to the fork tip at the "align" pose (aisle is ~480 mm)
+
+# Navigation graph: waypoints the robot can drive between (aisle centres, junctions, start/park).
+nodes:                                              # measure
+  START: [250, 250, 90]
+  PARK:  [2750, 250, 90]
+  J0:    [600, 650, 0]
+  J1:    [1200, 650, 0]
+  J2:    [1800, 650, 0]
+  J3:    [2400, 650, 0]
+  A0S:   [600, 900, 90]      # aisle west of R1
+  A0N:   [600, 1800, 90]
+  A1S:   [1200, 900, 90]     # aisle R1-R2
+  A1N:   [1200, 1800, 90]
+  A2S:   [1800, 900, 90]     # aisle R2-R3
+  A2N:   [1800, 1800, 90]
+  A3S:   [2400, 900, 90]     # aisle east of R3
+  A3N:   [2400, 1800, 90]
+  WB:    [1200, 520, 270]    # in front of the workbench
+edges:
+  - [START, J0]
+  - [J0, J1]
+  - [J1, J2]
+  - [J2, J3]
+  - [J3, PARK]
+  - [J0, A0S]
+  - [A0S, A0N]
+  - [J1, A1S]
+  - [A1S, A1N]
+  - [J2, A2S]
+  - [A2S, A2N]
+  - [J3, A3S]
+  - [A3S, A3N]
+  - [A0N, A1N]
+  - [A1N, A2N]
+  - [A2N, A3N]
+  - [J1, WB]
+# Which aisle serves which rack face
+rack_faces:
+  R1: {W: A0, E: A1}
+  R2: {W: A1, E: A2}
+  R3: {W: A2, E: A3}

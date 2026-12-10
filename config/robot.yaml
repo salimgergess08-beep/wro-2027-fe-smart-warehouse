@@ -1,0 +1,45 @@
+# Robot parameters. Units: mm, degrees, seconds.
+envelope:            # PRIOR-SEASON limits (verify in 2027 General Rules) and our measured size
+  max_mm: [300, 200, 300]
+  ours_mm: [296, 190, 291]
+  max_mass_kg: 1.5
+geometry:
+  wheelbase: 130
+  track: 182            # wheel centre to wheel centre
+  wheel_d: 70
+  steer_max_deg: 32
+  fork_tip_from_rear_axle: 261     # x distance rear-axle centre -> fork tip
+  body_front_from_rear_axle: 166   # front wheels / fork clamp: how far the body may approach a face
+  fork_exposed: 95                 # tine length ahead of the clamp (box is 100 deep)
+  camera_height: 268               # lens height above ground
+  camera_pitch_deg: 30             # tilted down
+  camera_x_from_rear_axle: 135
+lift:
+  # tine underside height above the mat = tine_offset + carriage_mm (carriage_mm = 0 at the home switch)
+  tine_offset: 45.0
+  travel: 200.0
+  lift_clearance: 12.0             # raise the box this much above the support after entering
+  insert_gap: 3.5                  # tine underside sits this far above the support surface when entering
+  speed: 60.0
+drive:
+  cruise_speed: 400                # mm/s on open routes
+  approach_speed: 100              # final approach to a box
+  reverse_speed: -150
+  max_accel: 800                   # mm/s^2 (applied by the Pi-side rate limiter)
+serial:
+  port: /dev/ttyAMA0
+  baud: 921600
+camera:
+  size: [640, 480]
+  fps: 40
+  exposure_us: 8000                # fixed exposure: lock it at calibration
+  analogue_gain: 2.0
+  awb_gains: [1.9, 1.6]            # fixed white balance (red, blue)
+  hfov_deg: 102                    # Camera Module 3 Wide horizontal FOV
+safety:
+  min_battery_v: 10.2
+  run_time_limit_s: 180            # PRIOR-SEASON assumption, verify in Game Rules
+  park_reserve_s: 20
+logging:
+  dir: /home/pi/runs
+  save_images: true

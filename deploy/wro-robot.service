@@ -1,0 +1,19 @@
+[Unit]
+Description=WRO 2027 FE Smart Warehouse robot (waits for the start button)
+After=multi-user.target
+Wants=multi-user.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@REPO@
+Environment=PYTHONPATH=@REPO@/src
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@REPO@/.venv/bin/python -m wro_fe.main
+# After a run (or a crash) restart and wait for the start button again
+Restart=always
+RestartSec=2
+Nice=-5
+
+[Install]
+WantedBy=multi-user.target

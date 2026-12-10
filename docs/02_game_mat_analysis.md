@@ -64,9 +64,9 @@ The official **Dot Cards** PDF is a [TO FILL]. What we can design for safely:
 ## 3. The hardest parts, ranked (all derived from the official STL geometry)
 
 1. **Fork entry into the pallet tunnel (vertical tolerance).** The tunnel under each box is only
-   **10 mm high**: shelf top to box bottom (2 mm leg base bar + 8 mm blocks). With a **5 mm** fork
-   tine, the fork height must be correct to **±2.5 mm**, at shelf heights of ≈135 / 225 / 315 mm.
-   *Mitigation:* stepper-driven lift (0.05 mm/step, homes on a limit switch at every start). Fork
+   **10 mm high**: shelf top to box bottom (2 mm leg base bar + 8 mm blocks). With a **3 mm** fork
+   tine, the fork height must be correct to **±3.5 mm**, at shelf heights of ≈135 / 225 / 315 mm.
+   *Mitigation:* stepper-driven lift (0.025 mm/microstep, homes on a limit switch at every start). Fork
    height is set **relative to the measured shelf edge**: the camera sees the red shelf lip. The tine
    tip is chamfered to 2 mm, so it self-centres.
 2. **Fork entry (lateral tolerance).** The tunnel is **55 mm wide**; the fork tine is **40 mm**, so the
@@ -77,8 +77,8 @@ The official **Dot Cards** PDF is a [TO FILL]. What we can design for safely:
    robot (prior-season limit). If the 2027 rules don't allow the robot to extend after the start, the
    top level is out of reach for **every** team. The lift is designed for ≤ 240 mm fork height
    (levels 1–2 + workbench), with a bolt-on second stage as an option (Step 4).
-4. **Car-like steering in narrow aisles.** Wheelbase 165 mm, max steer 32° → minimum turning radius
-   R = L / tan δ ≈ **265 mm** (rear-axle centre). A U-turn needs ≈ 2R + 190 mm ≈ **720 mm**, wider
+4. **Car-like steering in narrow aisles.** Wheelbase 130 mm, max steer 32° → minimum turning radius
+   R = L / tan δ ≈ **208 mm** (rear-axle centre). A U-turn needs ≈ 2R + 190 mm ≈ **610 mm**, wider
    than an aisle *(est.)*. → The planner uses **forward-in / reverse-out** manoeuvres (a real
    forklift does the same) and 3-point turns at aisle ends.
 5. **Carrying a box changes the robot.** A box adds ~40 g plus contents, moves the centre of mass

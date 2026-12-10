@@ -3079,6 +3079,20 @@ solid OpenSCAD_Model
       vertex 4.90053 6.38649 0
     endloop
   endfacet
+  facet normal 0.0654039 -0.997859 0
+    outer loop
+      vertex -1.05074 7.98113 0
+      vertex 0 8.05 8
+      vertex -1.05074 7.98113 8
+    endloop
+  endfacet
+  facet normal 0.0654039 -0.997859 0
+    outer loop
+      vertex 0 8.05 8
+      vertex -1.05074 7.98113 0
+      vertex 0 8.05 0
+    endloop
+  endfacet
   facet normal -0.55557 0.83147 0
     outer loop
       vertex 4.90053 -6.38649 0
@@ -3247,20 +3261,6 @@ solid OpenSCAD_Model
       vertex 7.7757 2.08349 8
     endloop
   endfacet
-  facet normal 0.0654039 -0.997859 0
-    outer loop
-      vertex -1.05074 7.98113 0
-      vertex 0 8.05 8
-      vertex -1.05074 7.98113 8
-    endloop
-  endfacet
-  facet normal 0.0654039 -0.997859 0
-    outer loop
-      vertex 0 8.05 8
-      vertex -1.05074 7.98113 0
-      vertex 0 8.05 0
-    endloop
-  endfacet
   facet normal 0.83147 0.55557 0
     outer loop
       vertex -6.38649 -4.90053 8
@@ -3303,20 +3303,6 @@ solid OpenSCAD_Model
       vertex 0 -8.05 0
     endloop
   endfacet
-  facet normal 0.55557 0.83147 -0
-    outer loop
-      vertex -4.025 -6.9715 0
-      vertex -4.90053 -6.38649 8
-      vertex -4.025 -6.9715 8
-    endloop
-  endfacet
-  facet normal 0.55557 0.83147 0
-    outer loop
-      vertex -4.90053 -6.38649 8
-      vertex -4.025 -6.9715 0
-      vertex -4.90053 -6.38649 0
-    endloop
-  endfacet
   facet normal -0.896871 0.442291 0
     outer loop
       vertex 6.9715 -4.025 0
@@ -3343,6 +3329,20 @@ solid OpenSCAD_Model
       vertex -4.025 -6.9715 8
       vertex -3.0806 -7.43723 0
       vertex -4.025 -6.9715 0
+    endloop
+  endfacet
+  facet normal 0.55557 0.83147 -0
+    outer loop
+      vertex -4.025 -6.9715 0
+      vertex -4.90053 -6.38649 8
+      vertex -4.025 -6.9715 8
+    endloop
+  endfacet
+  facet normal 0.55557 0.83147 0
+    outer loop
+      vertex -4.90053 -6.38649 8
+      vertex -4.025 -6.9715 0
+      vertex -4.90053 -6.38649 0
     endloop
   endfacet
   facet normal 0.195093 0.980785 -0

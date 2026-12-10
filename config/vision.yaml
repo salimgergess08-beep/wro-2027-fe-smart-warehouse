@@ -1,0 +1,8 @@
+# HSV thresholds (OpenCV: H 0-179, S 0-255, V 0-255). Calibrate with tools/calibrate_hsv.py
+box_green:   {lo: [40, 80, 50],  hi: [85, 255, 255]}
+shelf_red:   [{lo: [0, 110, 70], hi: [8, 255, 255]}, {lo: [170, 110, 70], hi: [179, 255, 255]}]
+cone_orange: {lo: [8, 140, 120], hi: [22, 255, 255]}
+item_white:  {lo: [0, 0, 170],   hi: [179, 60, 255]}
+dot_dark:    {v_max: 90}
+min_box_area_px: 600
+min_cone_area_px: 300

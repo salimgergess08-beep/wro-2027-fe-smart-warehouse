@@ -10,14 +10,21 @@ battery and Pi are simplified blocks). Side view: `cad/assembly_side.png`.*
 | Choice | Reason |
 |---|---|
 | **Car-like 4-wheel vehicle**: one rear driving axle, servo-steered front axle (Ackermann) | Required by Future Engineers [PRIOR-SEASON GR] |
-| **Fork at the front**, one 40 × 3 mm aluminium tine | The official boxes stand on legs that leave a **55 × 10 mm tunnel** facing the aisle (see Step 1 §4.1). A single 40 mm tine gives ±7.5 mm lateral tolerance. At 3 mm thick it gives +7 mm of vertical clearance. |
-| **Stepper + belt lift on an MGN9 linear rail**, ~200 mm travel, tine underside **45 → 246 mm** | Covers the workbench (45 mm), rack level 1 (135 mm) and level 2 (225 mm), plus 10 mm to lift the box. A stepper gives **repeatable heights without an encoder** (0.0125 mm/microstep) and homes on a limit switch. |
+| **Fork at the front**, one 40 × 3 mm aluminium tine, **95 mm exposed** ahead of the clamp | The official boxes stand on legs that leave a **55 × 10 mm tunnel** facing the aisle (see Step 1 §4.1). A single 40 mm tine gives ±7.5 mm lateral tolerance. At 3 mm thick it gives +7 mm of vertical clearance. |
+| **Stepper + belt lift on an MGN9 linear rail**, ~200 mm travel, tine underside **45 → 246 mm** | Covers the workbench (45 mm), rack level 1 (135 mm) and level 2 (225 mm), plus 10 mm to lift the box. A stepper gives **repeatable heights without an encoder** (0.025 mm/microstep at 1/8 step) and homes on a limit switch. |
 | Camera at the **top of the mast**, tilted 30° down | Sees over the fork and over a carried box. Sees the shelf lip, the box face, the cones and the dot cards. |
 | Battery low and slightly rear (x = 50–84 mm) | Counterweights a box carried on the fork |
+| Wheelbase **130 mm**, max steer 32° → min. turning radius **≈ 208 mm** | Short wheelbase so the robot can turn in the aisles |
+
+**Fork reach (design iteration found in simulation).** The first layout (mast at x = 175 mm, 60 mm tine)
+left only ~40 mm between the fork tip and the front wheels/mast. The tine could not get under the
+box's centre (50 mm deep) without the body hitting the rack or the workbench. The mast was moved
+back between the front wheels (x = 150 mm) and the tine lengthened to 95 mm exposed. The robot now
+inserts **75 mm** (past the box's centre of mass) while its body stays ~20 mm off the face.
 
 ### Envelope (measured on `cad/assembly.stl`)
-**289 mm (L) × 190 mm (W) × 291 mm (H)**, inside the prior-season 300 × 200 × 300 mm limit with
-9–11 mm margin. Estimated mass: printed parts ≈ 0.38 kg (PETG, 3 walls, 25 % infill) + electronics
+**296 mm (L) × 190 mm (W) × 291 mm (H)**, inside the prior-season 300 × 200 × 300 mm limit
+(4 / 10 / 9 mm margin; the length is tight on purpose: see the fork note below). Estimated mass: printed parts ≈ 0.38 kg (PETG, 3 walls, 25 % infill) + electronics
 ≈ 0.55 kg + motor/stepper/rail ≈ 0.33 kg + battery 0.18 kg ≈ **1.44 kg**. That is **close to the
 1.5 kg prior-season limit**. Weigh the parts as they are printed; if the robot is overweight, print
 the deck and mast at 15 % infill first.
@@ -155,7 +162,7 @@ The software stops at 10.2 V, read from the INA219.
 | File | Qty | Material / settings | Notes |
 |---|---|---|---|
 | base_plate.stl | 1 | PETG, 4 walls, 30 % gyroid | 205 × 120 × 4 mm. Fits a 220 mm bed. |
-| upper_deck.stl | 1 | PETG, 3 walls, 20 % | Pi 5 (58 × 49 M2.5), start button, switch, BNO085 |
+| upper_deck.stl | 1 | PETG, 3 walls, 20 % | x = 40–144 mm; Pi 5 (58 × 49 M2.5), start button, switch, BNO085 |
 | mast_column.stl | 1 | PETG, 4 walls, 40 %; print lying flat | Rail screws M3 every 20 mm; NEMA17 pancake at the foot |
 | fork_carriage.stl | 1 | PETG, 100 % | Bolts to the MGN9C carriage; clamps the tine with 2 × M3 |
 | camera_mount.stl | 1 | PETG | 30° down-tilt; Camera Module 3 M2 holes 21 × 12.5 |

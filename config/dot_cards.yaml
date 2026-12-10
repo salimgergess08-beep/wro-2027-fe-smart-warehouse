@@ -1,0 +1,15 @@
+# Dot-card reader settings and the pattern -> task table.
+# !!! The 2027 encoding is in the official Dot Cards PDF, which could not be downloaded.
+# !!! Fill `grid` and `table` from that PDF; the reader itself is encoding-agnostic.
+grid: {rows: 3, cols: 3}          # dot positions on the card (TO VERIFY)
+card_aspect: 1.4                  # height / width of the card (TO VERIFY)
+rotation_invariant: true          # true if cards may be placed rotated
+min_dot_area_frac: 0.002          # dot area relative to the warped card area
+max_dot_area_frac: 0.08
+colors_used: [black]              # add red/green/blue/yellow if the cards use coloured dots
+votes: 5                          # frames per reading (majority vote)
+# key format: the bit string row by row, e.g. "100010001" (3x3 diagonal).
+# value: free-form task dict consumed by missions/runner.py
+table: {}
+# example (NOT official):
+#   "100000000": {rack: R1, face: E, slot: 0, level: 1, deliver: WB}

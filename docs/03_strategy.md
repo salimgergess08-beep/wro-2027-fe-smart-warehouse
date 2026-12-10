@@ -13,7 +13,7 @@ Wheel odometry only. Each card result selects one pre-recorded sequence of "driv
 lift to Z".
 * **+** Fastest to build (≈ 2 weeks). Very little vision code.
 * **–** Error builds up with distance: ~2–3 % of travel, i.e., 30–60 mm after 2 m. That is far outside
-  the ±7.5 mm lateral / ±2.5 mm vertical window needed to enter the pallet tunnel. Wheel slip under
+  the ±7.5 mm lateral / ±3.5 mm vertical window needed to enter the pallet tunnel. Wheel slip under
   load makes it worse. It can't react to cones.
 
 ### B – Odometry + IMU globally, vision servoing locally (CHOSEN)

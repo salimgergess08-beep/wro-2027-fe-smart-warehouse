@@ -1,0 +1,10 @@
+# Pi 5 runtime (picamera2, python3-opencv, python3-lgpio and gpiozero come from apt: see deploy/setup_pi.sh)
+pyyaml>=6
+pyserial>=3.5
+numpy>=1.24
+adafruit-blinka>=8
+adafruit-circuitpython-bno08x>=1.2
+adafruit-circuitpython-vl53l1x>=1.2
+adafruit-circuitpython-ina219>=3.4
+# development / tests (any PC)
+pytest>=7

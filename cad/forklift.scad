@@ -8,7 +8,7 @@
 //  Show the full assembly (not printable): part="assembly"  (default)
 //  All parts: run  tools/export_stl.sh
 //
-//  Envelope target: <=292 L x 190 W x <=295 H  (prior-season FE limit 300x200x300)
+//  Envelope target: <=296 L x 190 W x <=295 H; fork tine exposed ~95 mm (box is 100 mm deep)  (prior-season FE limit 300x200x300)
 // =====================================================================
 
 part = "assembly";
@@ -18,22 +18,22 @@ $fn = 48;
 wheel_d      = 70;    // Pololu 70x8 mm wheel
 wheel_w      = 8;
 track_outer  = 190;   // outside of wheel to outside of wheel
-wheelbase    = 145;
+wheelbase    = 130;
 rear_axle_x  = wheel_d/2;              // 35
 front_axle_x = rear_axle_x + wheelbase; // 180
 plate_t      = 4;
-plate_l      = 205;   // base plate length
+plate_l      = 190;   // base plate length (x = 10..200)
 plate_w      = 120;   // base plate width (wheels outside it)
 plate_x0     = 10;
 plate_z      = 18;    // underside of base plate above ground (ground clearance)
 deck_z       = plate_z + plate_t + 45;  // upper deck (Pi 5) height
-deck_l       = 120;
+deck_l       = 104;   // deck x = 40..144 (mast column starts at 150)
 deck_w       = 100;
 
-mast_x       = 175;   // rear face of mast column
+mast_x       = 150;   // rear face of mast column
 mast_h       = 272;   // top of mast above ground
 rail_len     = 230;   // MGN9 rail, MGN9C (short) carriage -> ~200 mm travel
-fork_len     = 60;    // tine length beyond carriage
+fork_len     = 92;    // tine length beyond carriage
 fork_w       = 40;    // must be < 55 mm pallet tunnel
 fork_t       = 3;     // 3 mm aluminium flat bar (tunnel is 10 mm high)
 
@@ -64,7 +64,7 @@ module base_plate() {
     translate([150, -50, -1]) slot(20, 2.4);
     translate([150,  45, -1]) slot(20, 2.4);
     // deck standoffs (M3), 4 corners of deck footprint
-    for (p = [[60,-40],[160,-40],[60,40],[160,40]]) translate([p[0],p[1],-1]) cylinder(d=3.3,h=10);
+    for (p = [[48,-40],[136,-40],[48,40],[136,40]]) translate([p[0],p[1],-1]) cylinder(d=3.3,h=10);
     // rear motor bracket slots (Pololu 25D bracket #2676; motor axis along Y, 20 mm behind the axle,
     // m=1 20T:20T printed spur gears). Slotted along X to set gear mesh.
     for (y=[-30,-10]) translate([10, y, -1]) slot(10, 3.3);
@@ -79,24 +79,24 @@ module base_plate() {
     // wire pass-throughs
     translate([100, -8, -1]) cube([30, 16, 10]);
     // lightening holes
-    translate([195, 0, -1]) cylinder(d=18,h=10);
+    translate([180, 32, -1]) cylinder(d=14,h=10);
   }
 }
 
 // ---------------------------------------------------------------- upper deck (Pi 5)
 module upper_deck() {
   difference() {
-    translate([60-10, -deck_w/2, 0]) rounded_plate(deck_l, deck_w, 3);
-    for (p = [[60,-40],[160,-40],[60,40],[160,40]]) translate([p[0],p[1],-1]) cylinder(d=3.3,h=10);
-    // Pi 5 holes, board centred on deck, USB/Ethernet facing rear
-    translate([82, -24.5, 0]) hole_pattern(pi_holes, 2.7);
+    translate([40, -deck_w/2, 0]) rounded_plate(deck_l, deck_w, 3);
+    for (p = [[48,-40],[136,-40],[48,40],[136,40]]) translate([p[0],p[1],-1]) cylinder(d=3.3,h=10);
+    // Pi 5 holes (board x = 51..136), USB/Ethernet facing rear
+    translate([55, -24.5, 0]) hole_pattern(pi_holes, 2.7);
     // airflow under the Pi 5 active cooler
-    translate([96, -15, -1]) cube([30, 30, 10]);
+    translate([70, -15, -1]) cube([30, 30, 10]);
     // start button (16 mm) and main switch (rocker 21x15) at rear of deck
-    translate([58, 30, -1]) cylinder(d=16.2, h=10);
-    translate([55, -42, -1]) cube([21.5, 15.5, 10]);
+    translate([128, 38, -1]) cylinder(d=16.2, h=10);
+    translate([118, -47, -1]) cube([21.5, 15.5, 10]);
     // BNO085 (Adafruit 4754, 25.4 x 17.8, M2.5 holes 20.3 x 12.7) near the centre of rotation
-    translate([140, 20, 0]) hole_pattern([[0,0],[20.3,0],[0,12.7],[20.3,12.7]], 2.7);
+    translate([44, 30, 0]) hole_pattern([[0,0],[20.3,0],[0,12.7],[20.3,12.7]], 2.7);
   }
 }
 
@@ -180,11 +180,11 @@ module fork_carriage() {
   difference() {
     union() {
       translate([0,-25,0]) cube([10, 50, 45]);
-      translate([0,-fork_w/2-4,15]) cube([30, fork_w+8, 10]);     // tine clamp (raised 15 mm -> tine reaches level 2)
+      translate([0,-fork_w/2-4,15]) cube([15, fork_w+8, 10]);     // tine clamp (raised 15 mm -> tine reaches level 2; short so it stops at the box face)
     }
     for (y=[-7.5,7.5], z=[33,43]) translate([-1,y,z]) rotate([0,90,0]) cylinder(d=3.3,h=20);
     translate([8,-fork_w/2-0.2,18]) cube([40, fork_w+0.4, fork_t+0.2]); // tine slot
-    for (y=[-10,10]) translate([20, y, 10]) cylinder(d=3.3, h=20);     // tine clamp screws
+    for (y=[-10,10]) translate([11, y, 10]) cylinder(d=3.3, h=20);     // tine clamp screws
     translate([-1,-23,15]) cube([12,6,8]);                              // belt clamp
   }
 }
@@ -220,7 +220,7 @@ module wheel_ref() { color("dimgray") rotate([90,0,0]) cylinder(d=wheel_d, h=whe
 module assembly(fork_z = 28) {   // carriage z; tine underside = fork_z + 18
   color("lightsteelblue") translate([0,0,plate_z]) base_plate();
   color("lightblue") translate([0,0,deck_z]) upper_deck();
-  color("green") translate([82+33,-24.5+28,deck_z+8]) cube([85,56,18], center=true);           // Pi 5 + cooler
+  color("green") translate([55+29,-24.5+24.5,deck_z+11]) cube([85,56,18], center=true);           // Pi 5 + cooler
   color("orange") translate([50,-52,plate_z+plate_t]) cube([34,105,25]);                       // battery (ref)
   for (s=[-1,1]) translate([rear_axle_x, s*(track_outer/2-wheel_w/2), wheel_d/2]) wheel_ref();
   for (s=[-1,1]) translate([front_axle_x, s*(track_outer/2-wheel_w/2), wheel_d/2]) wheel_ref();
@@ -233,7 +233,7 @@ module assembly(fork_z = 28) {   // carriage z; tine underside = fork_z + 18
   color("tan") translate([mast_x+26,0,fork_z]) fork_carriage();
   color("silver") translate([mast_x+34,-fork_w/2,fork_z+18]) fork_tine();
   color("tan") translate([mast_x+8,0,plate_z+plate_t+mast_h-plate_z-plate_t-10]) camera_mount();
-  color("tan") translate([196,-40,plate_z+plate_t]) rotate([0,0,-90]) tof_bracket();
+  color("tan") translate([182,-40,plate_z+plate_t]) rotate([0,0,-90]) tof_bracket();
 }
 
 // ---------------------------------------------------------------- part selector

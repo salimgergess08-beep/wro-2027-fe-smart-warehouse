@@ -16,7 +16,7 @@ Steering,M3 ball links + M3 threaded rod (tie rods),1,8.00,https://www.amazon.co
 Lift,NEMA17 pancake stepper 17HS08-1004S (1.0 A),1,11.00,https://www.omc-stepperonline.com/nema-17-bipolar-1-8deg-13ncm-18-4oz-in-1a-3-5v-42x42x20mm-4-wires-17hs08-1004s,Belt drive for fork carriage
 Lift,BIGTREETECH TMC2209 V1.3 stepper driver,1,8.00,https://biqu.equipment/products/bigtreetech-tmc2209-stepper-motor-driver-for-3d-printer-board-vs-tmc2208,Silent; 1/16 microstep; StallGuard optional
 Lift,MGN9 linear rail 250 mm with MGN9C carriage,1,16.00,https://www.amazon.com/s?k=MGN9C+250mm+linear+rail,Cut/print to 230 mm usable
-Lift,GT2 belt 6 mm (1 m) + 20T pulley 5 mm bore + idler,1,9.00,https://www.amazon.com/s?k=GT2+20T+pulley+idler+belt+kit,0.0125 mm per microstep
+Lift,GT2 belt 6 mm (1 m) + 20T pulley 5 mm bore + idler,1,9.00,https://www.amazon.com/s?k=GT2+20T+pulley+idler+belt+kit,0.025 mm per microstep (1/8)
 Lift,Aluminium flat bar 40 x 3 mm (1 m),1,9.00,https://www.amazon.com/s?k=aluminum+flat+bar+40mm+x+3mm,Fork tine (70 mm piece); rest = spares
 Lift,Micro limit switches (pack),1,6.00,https://www.amazon.com/s?k=micro+limit+switch+lever,Lift home + box-seated switch
 Sensors,Adafruit BNO085 9-DOF IMU (STEMMA QT),1,25.00,https://www.adafruit.com/product/4754,On-chip sensor fusion -> stable yaw
