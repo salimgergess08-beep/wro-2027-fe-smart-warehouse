@@ -1,7 +1,7 @@
 # Step 6 – Engineering documentation
 
-> **Rubric note.** The 2027 Documentation Rubric PDF could not be downloaded (see
-> `01_rubric` status in `01_rules_summary.md`). This document follows the criteria of the
+> **Rubric note.** The 2027 Documentation Rubric PDF could not be downloaded (see the source
+> status box in `01_rules_summary.md`). This document follows the criteria of the
 > **prior-season Future Engineers rubric** and the official WRO FE GitHub template folders
 > (`t-photos`, `v-photos`, `video`, `schemes`, `src`, `models`, `other`), which this repository
 > mirrors. When the 2027 rubric is available, re-order the sections to match its criteria
