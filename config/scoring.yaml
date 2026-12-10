@@ -1,0 +1,69 @@
+# Scoring model used by tools/score_calc.py
+# !!! Point values are PLACEHOLDERS (1 point per task) until the official 2027 Game Rules are read.
+# Replace `points:` with official values and cite the page in `source:`.
+official: false
+run_time_limit_s: 180        # PRIOR-SEASON assumption (3 min); confirm in Game Rules
+tasks:
+  - id: read_cards
+    name: Read all dot cards correctly (hypothesis H2)
+    points: 1
+    count: 1
+    source: "TO FILL (GaR p. __)"
+  - id: pick_place_l1
+    name: Box picked from rack level 1 (~135 mm) and delivered (H1)
+    points: 1
+    count: 3
+    source: "TO FILL"
+  - id: pick_place_l2
+    name: Box picked from rack level 2 (~225 mm) and delivered (H1)
+    points: 1
+    count: 2
+    source: "TO FILL"
+  - id: pick_place_l3
+    name: Box picked from rack level 3 (~315 mm) and delivered (H1)
+    points: 1
+    count: 1
+    source: "TO FILL"
+  - id: object_id
+    name: Object (cube/cylinder/pyramid) identified / sorted (H3)
+    points: 1
+    count: 2
+    source: "TO FILL"
+  - id: no_cone_touch
+    name: No cone moved (H4)
+    points: 1
+    count: 1
+    source: "TO FILL"
+  - id: park
+    name: Parked in finish area (H5)
+    points: 1
+    count: 1
+    source: "TO FILL"
+
+# Per-task success probability per strategy (engineering estimates, see docs/03_strategy.md)
+# `attempts` = how many of `count` the strategy tries within the time limit.
+strategies:
+  A_dead_reckoning:
+    read_cards:    {p: 0.90, attempts: 1}
+    pick_place_l1: {p: 0.40, attempts: 3}
+    pick_place_l2: {p: 0.25, attempts: 2}
+    pick_place_l3: {p: 0.00, attempts: 0}
+    object_id:     {p: 0.70, attempts: 2}
+    no_cone_touch: {p: 0.60, attempts: 1}
+    park:          {p: 0.50, attempts: 1}
+  B_odometry_vision_servo:
+    read_cards:    {p: 0.95, attempts: 1}
+    pick_place_l1: {p: 0.85, attempts: 3}
+    pick_place_l2: {p: 0.75, attempts: 2}
+    pick_place_l3: {p: 0.00, attempts: 0}   # needs lift stage 2 + rules allowing extension
+    object_id:     {p: 0.90, attempts: 2}
+    no_cone_touch: {p: 0.90, attempts: 1}
+    park:          {p: 0.85, attempts: 1}
+  C_lidar_slam:
+    read_cards:    {p: 0.95, attempts: 1}
+    pick_place_l1: {p: 0.85, attempts: 3}
+    pick_place_l2: {p: 0.75, attempts: 2}
+    pick_place_l3: {p: 0.00, attempts: 0}
+    object_id:     {p: 0.90, attempts: 2}
+    no_cone_touch: {p: 0.95, attempts: 1}
+    park:          {p: 0.92, attempts: 1}
