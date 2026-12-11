@@ -36,8 +36,11 @@ vcgencmd get_throttled                 # must be 0x0 under load (power + cooling
 
 ## 4. Flash the Pico 2
 1. Hold BOOTSEL, plug the Pico into a PC, and copy the **MicroPython for RP2350** UF2 onto it.
-2. `pip install mpremote` then `mpremote cp firmware/pico/main.py :main.py` and `mpremote reset`.
-3. The on-board LED blinks at 1 Hz = control loop running.
+2. Plug the Pico into a USB port of the Pi (or a laptop) and run `bash tools/flash_pico.sh`
+   (uses `mpremote`, installed by `requirements.txt`).
+3. The on-board LED blinks at 1 Hz = control loop running. Then `python3 tools/hw_check.py`.
+
+The complete order of bring-up and tests after the build is in [`07_bringup_guide.md`](07_bringup_guide.md).
 
 ## 5. Autostart behaviour
 * `wro-robot.service` starts at boot and runs `python -m wro_fe.main`. It beeps twice and **blinks

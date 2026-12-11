@@ -6,7 +6,7 @@ An autonomous **forklift robot** for the WRO 2027 Future Engineers "Smart Wareho
   planning and the missions.
 * A Raspberry Pi Pico 2 handles the real-time wheel control, the lift stepper and the safety
   watchdogs.
-* Parts cost: **$622 of $700**.
+* Parts cost: **$630 of $700**.
 
 ### 📘 [Engineering Documentation (organised by the official 2027 rubric)](docs/06_engineering_documentation.md)
 ### 🧭 [New here? Reading order for this repository](READING_ORDER.md)
@@ -41,6 +41,7 @@ docs/
   05_test_plan.md             Step 5 – test stages 0–4 with pass criteria
   05_pi_setup.md              Step 5 – OS, libraries, autostart, competition mode
   06_engineering_documentation.md   Step 6 – THE engineering documentation (rubric I–V)
+  07_bringup_guide.md         after the build: wiring checklist, flashing, calibration, field tests
 cad/        forklift.scad (parametric OpenSCAD), stl/ (printable parts), assembly renders
 firmware/   pico/main.py  (MicroPython for the Pico 2)
 src/wro_fe/ Pi software:
@@ -51,10 +52,12 @@ src/wro_fe/ Pi software:
   vision/              dot_cards, cones, boxes, items (products)
   hal/                 base.py (interface), pi_io.py (real robot), pico_link.py (UART), sim_io.py (simulator)
   sim_world.py         random official setups + official scorer
-config/     robot.yaml, field.yaml, dot_cards.yaml, vision.yaml, scoring.yaml, mission_sequence.yaml
+config/     pins.yaml (every Pi/Pico pin + I²C address), robot.yaml, field.yaml, dot_cards.yaml, vision.yaml, scoring.yaml, mission_sequence.yaml
 deploy/     setup_pi.sh, wro-robot.service (autostart), competition_mode.sh
-tools/      sim_batch.py, score_calc.py, bom_total.py, calibrate_hsv.py, bench_vision.py, export_stl.sh
-tests/      61 pytest tests (vision, planning, control, firmware, full simulated runs)
+tools/      bring-up on the robot (all also run with --sim): hw_check.py, teleop.py, motion_test.py,
+            field_test.py, flash_pico.sh, calibrate_hsv.py, bench_vision.py
+            PC: sim_batch.py, score_calc.py, bom_total.py, export_stl.sh, video/
+tests/      67 pytest tests (vision, planning, control, firmware, pin map, hardware layer, bring-up tools, full simulated runs)
 t-photos/ v-photos/ video/ schemes/ models/ other/   WRO template folders (photos/videos TODO)
 ```
 
@@ -62,7 +65,7 @@ t-photos/ v-photos/ video/ schemes/ models/ other/   WRO template folders (photo
 **On any PC (simulation):**
 ```bash
 pip install -r requirements.txt opencv-python-headless       # (adafruit-* packages are only needed on the Pi)
-python3 -m pytest -q                                                       # 61 tests
+python3 -m pytest -q                                                       # 67 tests
 PYTHONPATH=src python3 -m wro_fe.main --sim --mission 1 --seed 3 --no-wait # one simulated run, scored
 PYTHONPATH=src python3 tools/sim_batch.py 2 20                             # 20 random Mission 2 setups
 WRO_SIM_STRESS=2 PYTHONPATH=src python3 tools/sim_batch.py 1 20            # same with doubled noise
@@ -71,11 +74,11 @@ python3 tools/bom_total.py       # BOM total
 bash tools/export_stl.sh         # re-export STLs and renders (needs OpenSCAD)
 ```
 
-**On the robot:**
-1. Follow [`docs/05_pi_setup.md`](docs/05_pi_setup.md) (`sudo bash deploy/setup_pi.sh`).
-2. Copy `firmware/pico/main.py` to the Pico 2 (Thonny or `mpremote cp`).
-3. Run `sudo bash deploy/competition_mode.sh on 1` (radios off, Mission 1 program).
-4. Power on: two beeps, LED blinks. Press start.
+**On the robot:** follow [`docs/07_bringup_guide.md`](docs/07_bringup_guide.md) step by step. Short version:
+1. Wire it as in `config/pins.yaml` / `docs/07` §0, then `sudo bash deploy/setup_pi.sh` and `bash tools/flash_pico.sh`.
+2. `sudo systemctl stop wro-robot`, then `python3 tools/hw_check.py` (bench), `tools/teleop.py`, `tools/motion_test.py …` (calibration).
+3. On the map: `python3 tools/field_test.py station | cards | cones | pick U5 | trip U5 | mission 1`.
+4. Competition: `sudo bash deploy/competition_mode.sh on 1`, power on: two beeps, LED blinks. Press start.
 
 ## Results so far (simulation, official field and scoring, Surprise Rule excluded)
 | | Mission 1 – Route Replanning | Mission 2 – Product Classification |
@@ -90,20 +93,20 @@ Strategy estimate including real-world risk: **≈150 of 200** (`docs/03_strateg
 * All official 2027 sources read and summarised with page numbers. Field, cards and scoring are
   encoded as YAML.
 * Three strategies compared with the official scoring; strategy B chosen.
-* Robot v3: parametric CAD and 9 printable STLs, BOM with links ($622), text wiring diagram,
+* Robot v3: parametric CAD and 9 printable STLs, BOM with links ($630), text wiring diagram,
   Pi and Pico pin tables, power budget, e-stop.
 * Pico firmware: wheel speed control, encoders, PIO stepper, watchdogs, e-stop sensing.
 * Pi software for both missions, including:
   * station detection, dot-card reading, cone / blocked-aisle detection, A* re-planning;
   * precise pick and place with visual re-localisation, product classification;
   * adaptive time management and parking.
-* Simulator with collisions, rule violations and the official scorer; 61 tests.
+* Simulator with collisions, rule violations and the official scorer; 67 tests.
 * Pi setup with autostart (systemd), competition mode script, test plan, engineering documentation.
 
 ## ⚠️ Untested (needs the real robot)
 * **Nothing has run on hardware.** The firmware has only been compile-checked as Python
   (MicroPython specifics: PIO and IRQs are untested). The Pi HAL (`pi_io.py`) has never talked to
-  real sensors.
+  real sensors; it is only tested against fake drivers, and the bring-up tools only in the simulator.
 * The vision has only been tested on **synthetic images**: real lighting, the mat print, motion
   blur and the real product shapes are untested.
 * The real box/tine fit, the stepper's step loss, the caster behaviour, battery life and the

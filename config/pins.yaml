@@ -1,0 +1,56 @@
+# ONE place for every pin and bus address of the robot (v3).
+# Read by src/wro_fe/hal/pi_io.py and tools/hw_check.py. The Pico firmware cannot read YAML, so
+# firmware/pico/main.py repeats the Pico numbers; tests/test_pins.py fails if the two disagree.
+# Wiring diagram and reasons: docs/04_robot_design.md §3 and docs/07_bringup_guide.md.
+
+pi:                                   # Raspberry Pi 5, BCM GPIO numbers (physical header pin in comments)
+  start_button: 5                     # pin 29 -> button -> GND (internal pull-up); the ONE start button (GR 6.11)
+  start_led: 6                        # pin 31 -> LED in the button (Adafruit 1439 has its own resistor)
+  buzzer: 13                          # pin 33 -> passive piezo PS1240 (Adafruit 1536) -> GND, driven with a tone
+  buzzer_hz: 2700                     # resonance of the PS1240 = loudest
+  pico_run: 26                        # pin 37 -> Pico RUN (pin 30); pulled low = Pico reset
+  tof_xshut:                          # VL53L1X shutdown pins: low = off. Used to give each sensor its own address
+    front: 17                         # pin 11
+    left: 27                          # pin 13
+    right: 22                         # pin 15
+  imu_int: 24                         # pin 18 <- BNO085 INT (not used by the driver yet; wired for later)
+  imu_rst: 25                         # pin 22 -> BNO085 RST (pulsed low at start-up: recovers a stuck IMU)
+  spare: 16                           # pin 36, free
+
+i2c:                                  # I2C-1 on pins 3 (SDA, GPIO2) and 5 (SCL, GPIO3), 3.3 V
+  bus: 1
+  frequency: 400000                   # use 100000 if the BNO085 reports errors (see bring-up guide)
+  imu_bno085: 0x4A                    # Adafruit 4754 default (DI pin low)
+  power_ina219: 0x40
+  tof_default: 0x29                   # every VL53L1X starts at 0x29 ...
+  tof:                                # ... and is moved to its own address at every start-up
+    front: 0x30
+    left: 0x31
+    right: 0x32
+
+uart:                                 # Pi 5 UART0: pin 8 (GPIO14, TX) -> Pico GP1 ; pin 10 (GPIO15, RX) <- Pico GP0
+  port: /dev/ttyAMA0                  # needs dtparam=uart0=on (deploy/setup_pi.sh does it)
+  baud: 921600
+
+pico:                                 # Raspberry Pi Pico 2 GPx numbers (must match firmware/pico/main.py)
+  uart_tx: 0
+  uart_rx: 1
+  motor_left_en: 2                    # DRV8874 #1 EN (PWM 20 kHz)  - PMODE pin to GND = PH/EN mode
+  motor_left_ph: 3                    # DRV8874 #1 PH (direction)
+  motor_sleep: 4                      # nSLEEP of both drivers (high = awake)
+  motor_fault: 5                      # nFAULT of both drivers, wired-OR, pull-up
+  enc_left_a: 6                       # encoders powered at 5 V; A/B through 10k/20k dividers -> 3.3 V
+  enc_left_b: 7
+  enc_right_a: 8
+  enc_right_b: 9
+  lift_step: 10                       # TMC2209 STEP (PIO)
+  lift_dir: 11                        # TMC2209 DIR
+  lift_en: 12                         # TMC2209 EN (low = motor on)
+  motor_right_en: 13                  # DRV8874 #2 EN (PWM)
+  lift_home: 14                       # lift bottom limit switch -> GND (NO contact)
+  box_seated: 15                      # microswitch on the carriage -> GND (closed = box on the tine)
+  motor_right_ph: 16                  # DRV8874 #2 PH
+  led: 25                             # on-board LED (heartbeat)
+  ipropi_left: 26                     # ADC0: DRV8874 #1 current sense (IPROPI with 2.49k to GND)
+  ipropi_right: 27                    # ADC1: DRV8874 #2 current sense
+  vmot_sense: 28                      # ADC2: motor supply after the e-stop, 47k/10k divider

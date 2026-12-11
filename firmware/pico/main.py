@@ -17,7 +17,11 @@ Serial protocol on UART0 (GP0 TX, GP1 RX), 921600 baud, ASCII lines terminated b
     H                              home the lift (down until the limit switch)
     X                              stop (both wheels braked, lift stopped)
     C <name> <value>               set a tunable (kp, ki, kff, track_mm, ...)
+    D <duty_l> <duty_r>            BRING-UP ONLY: open-loop motor duty -1..1, no speed control.
+                                   Lets you check motor wiring even if an encoder is wrong.
+                                   Must be repeated like V (watchdog); any V or X ends it.
     P                              ping -> "A P"
+    I                              info -> "A I fw=<version> track=<mm> mmpc=<mm per count>"
   Pico -> Pi (50 Hz)
     T <ms> <enc_l> <enc_r> <v_l> <v_r> <lift_mm> <flags> <mA_l> <mA_r>
        flags bit0 lift homed, bit1 lift moving, bit2 box seated, bit3 motor fault,
@@ -26,6 +30,8 @@ Serial protocol on UART0 (GP0 TX, GP1 RX), 921600 baud, ASCII lines terminated b
     E <text>                       error text
 Copy this file to the Pico as main.py (Thonny or `mpremote cp main.py :main.py`).
 """
+FW_VERSION = "3.1"
+
 import time
 import machine
 import rp2
@@ -258,6 +264,7 @@ lift = Lift()
 # ------------------------------------------------------------------ state
 last_cmd_ms = time.ticks_ms()
 wd_tripped = False
+open_loop = None          # (duty_l, duty_r) while a bring-up "D" command is active
 
 
 def send(line):
@@ -265,13 +272,14 @@ def send(line):
 
 
 def handle(line):
-    global last_cmd_ms, wd_tripped
+    global last_cmd_ms, wd_tripped, open_loop
     parts = line.split()
     if not parts:
         return
     c = parts[0]
     try:
         if c == "V":
+            open_loop = None
             set_body(float(parts[1]), float(parts[2]))
             last_cmd_ms = time.ticks_ms()
             wd_tripped = False
@@ -280,13 +288,21 @@ def handle(line):
             send("A L" if ok else "E lift_not_homed")
         elif c == "H":
             lift.home(); send("A H")
+        elif c == "D":
+            open_loop = (max(-1.0, min(1.0, float(parts[1]))), max(-1.0, min(1.0, float(parts[2]))))
+            set_body(0.0, 0.0); pi_l.integ = pi_r.integ = 0.0
+            last_cmd_ms = time.ticks_ms()
+            wd_tripped = False
         elif c == "X":
+            open_loop = None
             set_body(0.0, 0.0); pi_l.integ = pi_r.integ = 0.0
             mot_l.duty(0); mot_r.duty(0); lift.stop(); send("A X")
         elif c == "C":
             P[parts[1]] = float(parts[2]); send("A C " + parts[1])
         elif c == "P":
             send("A P")
+        elif c == "I":
+            send("A I fw=%s track=%.1f mmpc=%.5f" % (FW_VERSION, P["track_mm"], P["mm_per_count"]))
         else:
             send("E unknown " + c)
     except Exception as e:  # malformed line: report, never crash the control loop
@@ -323,11 +339,16 @@ while True:
             wd_tripped = True
             lift.stop()
         set_body(0.0, 0.0)
+        open_loop = None
 
     powered = vmot.read_u16() > P["vmot_min_counts"]      # False while the e-stop is pressed
     dt = DT_MS / 1000.0
-    mot_l.duty(pi_l.update(enc_l.value(), dt, powered))
-    mot_r.duty(pi_r.update(enc_r.value(), dt, powered))
+    dl = pi_l.update(enc_l.value(), dt, powered)       # always update: keeps the speed estimate live
+    dr = pi_r.update(enc_r.value(), dt, powered)
+    if open_loop is not None:
+        dl, dr = open_loop
+    mot_l.duty(dl)
+    mot_r.duty(dr)
     lift.poll()
 
     if tick % 4 == 0:   # 50 Hz telemetry

@@ -41,7 +41,7 @@
 * Pick: tine underside at 228.5 mm (3.5 mm above the shelf, inside the 10 mm tunnel), insert, lift
   12 mm, back out 95 mm, then turn. Place is the same in reverse; the box-seated microswitch confirms.
 
-## 2. Parts list (total **$622**, budget $700)
+## 2. Parts list (total **$630**, budget $700)
 
 `docs/bom.csv` is the source of truth; `python3 tools/bom_total.py` prints the totals by category.
 Prices are list prices as known in Dec 2026, gathered without access to the vendor sites.
@@ -77,7 +77,8 @@ Prices are list prices as known in Dec 2026, gathered without access to the vend
 | Power | Rocker switch 10 A + 5 A inline blade fuse + XT60 pigtails | 1 | 10.00 | [link](https://www.amazon.com/s?k=xt60+pigtail+inline+fuse) | The ONE main power switch (GR 6.10) |
 | Power | 22 mm latching emergency-stop mushroom switch, NC, 10 A | 1 | 9.00 | [link](https://www.amazon.com/s?k=22mm+emergency+stop+switch+latching+NC) | GR 6.18: cuts motor + stepper power in hardware (no software involved); Pi keeps logging |
 | UI | 16 mm momentary push button with LED (start) | 1 | 4.00 | [link](https://www.adafruit.com/product/1439) | Start button |
-| UI | Piezo buzzer 3.3 V | 1 | 2.00 | [link](https://www.adafruit.com/product/1536) | Audible status |
+| UI | Piezo buzzer 3.3 V (passive PS1240) | 1 | 2.00 | [link](https://www.adafruit.com/product/1536) | Audible status; passive, so the Pi drives it with a 2.7 kHz PWM tone |
+| Build | Resistor kit 1/4 W (10k, 20k, 47k, 220R) + 1N5819 Schottky diodes | 1 | 8.00 | [link](https://www.amazon.com/s?k=resistor+kit+1N5819) | Encoder 5 V→3.3 V dividers (10k/20k ×4), VMOT sense 47k/10k, LED 220R, Pico VSYS diode |
 | Build | PETG filament 1 kg | 1 | 20.00 | [link](https://www.amazon.com/s?k=petg+filament+1kg) | All printed parts ~ 0.45 kg incl. failed prints |
 | Build | M2/M2.5/M3 screw, nut, brass standoff kit | 1 | 16.00 | [link](https://www.amazon.com/s?k=m2+m2.5+m3+standoff+kit) |  |
 | Build | Silicone wire 18/24 AWG, JST-XH/Dupont kit, heat shrink | 1 | 18.00 | [link](https://www.amazon.com/s?k=jst+xh+connector+kit) |  |
@@ -126,11 +127,17 @@ running, so the run log survives. The Pico senses VMOT on GP28 and resets its in
           |                               |             |             |                 |
    5V rail: Pi 5 pins 2+4,          [DRV8874 L VM]  [DRV8874 R VM]  [TMC2209 VM]   47k/10k divider
    Pico VSYS (via Schottky),         left motor     right motor     lift stepper    -> Pico GP28 (ADC2)
-   encoders, ToF via 3V3
+   encoders (5 V, outputs via 10k/20k dividers), ToF/IMU/INA219 via Pi 3V3
    GND: one star point on the base plate (battery -, regulators, drivers, Pi, Pico)
 ```
 
 ### 3.1 Raspberry Pi 5 GPIO (40-pin header)
+
+**`config/pins.yaml` is the single source of truth for every pin and I²C address.** The Pi code
+(`src/wro_fe/hal/pi_io.py`) reads it at start-up, and `tests/test_hardware_layer.py` checks that the
+Pico firmware constants match it. If you rewire, change `pins.yaml` (and the `PIN_*` lines in
+`firmware/pico/main.py`) and run `pytest`. The step-by-step wiring and bring-up is in
+[`07_bringup_guide.md`](07_bringup_guide.md).
 
 | Pi pin | BCM GPIO | Function | Connected to |
 |---|---|---|---|
@@ -148,7 +155,7 @@ running, so the run log survives. The Pico senses VMOT on GP28 and resets its in
 | 22 | GPIO25 | BNO085 RST | |
 | 29 | GPIO5 | **Start button** (to GND, internal pull-up) | 16 mm button |
 | 31 | GPIO6 | Start-button LED (via 220 Ω) | "ready" blink |
-| 33 | GPIO13 | Buzzer | |
+| 33 | GPIO13 | Buzzer (passive piezo, PWM tone 2.7 kHz) | other leg to GND |
 | 37 | GPIO26 | Pico **RUN** (reset), open drain | the Pi can reset the Pico |
 | 36 | GPIO16 | Spare | |
 | CAM/DISP 0 | – | Camera Module 3 Wide (22-pin, 500 mm cable) | |
@@ -165,7 +172,7 @@ running, so the run log survives. The Pico senses VMOT on GP28 and resets its in
 | GP13 / GP16 | **right** DRV8874 EN (PWM 20 kHz) / PH | |
 | GP4 | nSLEEP of both drivers (high = enabled) | |
 | GP5 | nFAULT of both drivers (open drain, wired-OR, pull-up) | |
-| GP6 / GP7 | **left** encoder A / B | encoders powered at 3.3 V (Pololu 25D encoders run from 3.5–20 V; with 5 V supply add 10k/20k dividers) |
+| GP6 / GP7 | **left** encoder A / B | encoder Vcc = **5 V** (the Pololu 25D encoder needs 3.5–20 V, so 3.3 V is not enough); each output goes through a **10k (series) / 20k (to GND) divider** → 3.3 V max at the Pico |
 | GP8 / GP9 | **right** encoder A / B | as above |
 | GP10 / GP11 / GP12 | TMC2209 STEP (PIO) / DIR / EN (low = on) | MS1/MS2 → 1/8 step |
 | GP14 | lift **home** switch (to GND) | bottom of the mast |

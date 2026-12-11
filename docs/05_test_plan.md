@@ -19,6 +19,8 @@ tables (`src/wro_fe/sim_world.py`) to the final simulated state.
 mat, the stepper missing steps, or the box physics. These need Stages 1–4.
 
 ## Stage 1 – bench (robot on a stand, wheels off the ground)
+Tool: **`python3 tools/hw_check.py`** runs T-B1…T-B8 in order and writes a report (`docs/07_bringup_guide.md` §2).
+
 | ID | Test | Procedure | Pass criterion |
 |---|---|---|---|
 | T-B1 | Power | Main switch on; load the CPU (`stress -c 4`) and run a camera preview for 10 min | `vcgencmd get_throttled` = 0x0, 5 V rail ≥ 5.0 V, CPU < 75 °C |
@@ -31,6 +33,8 @@ mat, the stepper missing steps, or the box physics. These need Stages 1–4.
 | T-B8 | Start button / LED / buzzer | Reboot | two beeps, LED blinks, the run starts only on a button press |
 
 ## Stage 2 – motion on the floor
+Tool: **`python3 tools/motion_test.py spin|straight|square|turns|shift|drift|step`** (T-M1…T-M6; `docs/07` §4).
+
 | ID | Test | Pass criterion |
 |---|---|---|
 | T-M1 | **Track calibration**: 10 spins on the spot (`turn_to` × 40 quarter turns) | IMU and encoder heading agree within 1 %; then set `track` |
@@ -41,6 +45,8 @@ mat, the stepper missing steps, or the box physics. These need Stages 1–4.
 | T-M6 | IMU drift: stand still for 3 min | yaw drift < 1° |
 
 ## Stage 3 – field (official elements printed from the STL kit, official mat)
+Tool: **`python3 tools/field_test.py station|cards|cones|pick|trip|products|bench|park`** (`docs/07` §6).
+
 | ID | Test | Pass criterion |
 |---|---|---|
 | T-F1 | **Check `config/field.yaml` on the real mat**: rack positions, cone squares, order areas, charging pads, zones (values marked [MAT]) | every value within ±10 mm, or corrected |
@@ -58,6 +64,8 @@ mat, the stepper missing steps, or the box physics. These need Stages 1–4.
 | T-F13 | Vision speed: `tools/bench_vision.py` | ≥ 25 fps |
 
 ## Stage 4 – full runs
+Tool: **`python3 tools/field_test.py mission 1|2`**, then the autostart service (`docs/07` §7).
+
 | ID | Test | Pass criterion |
 |---|---|---|
 | T-R1 | 20 full runs of each mission with layouts randomised as in GaR p. 18, 22, 25 | record score and time per run; target mean ≥ 80/100 (M1), ≥ 85/100 (M2) |

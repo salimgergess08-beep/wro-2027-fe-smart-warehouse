@@ -97,7 +97,7 @@ Motors: Pololu 25D 47:1 HP 12 V with encoders; wheels 70 mm; track 210 mm.
 
 ### I.5 Reproducibility
 `cad/forklift.scad` (OpenSCAD, all dimensions are named parameters) → `tools/export_stl.sh`
-produces all STLs and the drawings. The BOM is in `docs/bom.csv` (total **$622**). Assembly
+produces all STLs and the drawings. The BOM is in `docs/bom.csv` (total **$630**). Assembly
 order: `docs/04_robot_design.md` §4.
 
 ## II. Power, Electronics and Sensor Architecture

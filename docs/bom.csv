@@ -27,7 +27,8 @@ Power,Pololu 5 V 5.5 A step-down regulator D36V50F5,1,25.00,https://www.pololu.c
 Power,Rocker switch 10 A + 5 A inline blade fuse + XT60 pigtails,1,10.00,https://www.amazon.com/s?k=xt60+pigtail+inline+fuse,The ONE main power switch (GR 6.10)
 Power,"22 mm latching emergency-stop mushroom switch, NC, 10 A",1,9.00,https://www.amazon.com/s?k=22mm+emergency+stop+switch+latching+NC,GR 6.18: cuts motor + stepper power in hardware (no software involved); Pi keeps logging
 UI,16 mm momentary push button with LED (start),1,4.00,https://www.adafruit.com/product/1439,Start button
-UI,Piezo buzzer 3.3 V,1,2.00,https://www.adafruit.com/product/1536,Audible status
+UI,Piezo buzzer 3.3 V (passive PS1240),1,2.00,https://www.adafruit.com/product/1536,Audible status
+Build,"Resistor kit 1/4 W (10k, 20k, 47k, 220R) + 1N5819 Schottky diodes",1,8.00,https://www.amazon.com/s?k=resistor+kit+1N5819,"Encoder 5 V->3.3 V dividers (10k/20k x4), VMOT sense 47k/10k, LED 220R, Pico VSYS diode"
 Build,PETG filament 1 kg,1,20.00,https://www.amazon.com/s?k=petg+filament+1kg,All printed parts ~ 0.45 kg incl. failed prints
 Build,"M2/M2.5/M3 screw, nut, brass standoff kit",1,16.00,https://www.amazon.com/s?k=m2+m2.5+m3+standoff+kit,
 Build,"Silicone wire 18/24 AWG, JST-XH/Dupont kit, heat shrink",1,18.00,https://www.amazon.com/s?k=jst+xh+connector+kit,

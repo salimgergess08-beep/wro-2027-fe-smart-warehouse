@@ -7,4 +7,5 @@ adafruit-circuitpython-bno08x>=1.2
 adafruit-circuitpython-vl53l1x>=1.2
 adafruit-circuitpython-ina219>=3.4
 # development / tests (any PC)
+mpremote>=1.22     # copies the firmware to the Pico (tools/flash_pico.sh)
 pytest>=7

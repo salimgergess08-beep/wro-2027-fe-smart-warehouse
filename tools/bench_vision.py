@@ -8,7 +8,7 @@ from wro_fe.hal.pi_io import PiIO
 from wro_fe.perception import RealPerception
 
 cfg = Config.load()
-io = PiIO(cfg.robot)
+io = PiIO(cfg.robot, cfg.pins or None, i2c=False, wait_pico=False)
 p = RealPerception(io, cfg)
 n, t0 = 0, time.time()
 while time.time() - t0 < 10:

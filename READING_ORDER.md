@@ -38,6 +38,7 @@ flowchart TD
     subgraph TEST["Setup and testing track"]
         T1["docs/05_pi_setup.md<br/>install the Pi, autostart"] --> T2["deploy/<br/>setup and competition scripts"]
         T2 --> T3["docs/05_test_plan.md<br/>stages 1-4 on the real robot"]
+        T3 --> T4["docs/07_bringup_guide.md + config/pins.yaml<br/>wiring, then tools/hw_check, teleop,<br/>motion_test, field_test"]
     end
 
     REF["docs/official/<br/>official WRO PDFs<br/>open when a rule is quoted"]
@@ -55,6 +56,7 @@ flowchart TD
 | 6 | `docs/05_software.md` | how the robot thinks: missions, navigation, vision |
 | 7 | `docs/05_test_plan.md` | what has been tested (simulation only) and what is left |
 | 8 | `docs/06_engineering_documentation.md` | the official documentation the judges score |
+| 9 | `docs/07_bringup_guide.md` | once the robot is built: wiring checklist, flashing, calibration and tests on the map |
 
 **Tips**
 * Folders `t-photos/`, `v-photos/`, `video/`, `schemes/` are still empty: the team fills them.

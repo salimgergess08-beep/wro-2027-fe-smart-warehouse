@@ -67,7 +67,8 @@ def main(argv=None) -> int:
         from .hal.pi_io import PiIO
         from .perception import RealPerception
 
-        io = PiIO(cfg.robot)
+        io = PiIO(cfg.robot, cfg.pins or None)
+        log.info("hardware: %s", io.health())
         perception = RealPerception(io, cfg, run_dir)
     # The robot does not know its station yet: start from A's pose; detect_station() corrects it.
     start = Pose(*cfg.field["stations"]["A"]["start"])

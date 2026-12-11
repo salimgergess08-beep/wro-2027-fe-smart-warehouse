@@ -33,7 +33,7 @@ the official tables.
 PYTHONPATH=src python3 -m wro_fe.main --sim --mission 1 --seed 3 --no-wait   # one simulated run
 PYTHONPATH=src python3 tools/sim_batch.py 1 20                               # 20 random M1 setups
 WRO_SIM_STRESS=2 PYTHONPATH=src python3 tools/sim_batch.py 2 20              # all noise doubled
-python3 -m pytest -q                                                         # 61 tests
+python3 -m pytest -q                                                         # 67 tests
 ```
 
 ## Missions (`src/wro_fe/missions/standard.py`)
