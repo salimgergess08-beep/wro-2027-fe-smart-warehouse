@@ -1,69 +1,74 @@
-# Scoring model used by tools/score_calc.py
-# !!! Point values are PLACEHOLDERS (1 point per task) until the official 2027 Game Rules are read.
-# Replace `points:` with official values and cite the page in `source:`.
-official: false
-run_time_limit_s: 180        # PRIOR-SEASON assumption (3 min); confirm in Game Rules
-tasks:
-  - id: read_cards
-    name: Read all dot cards correctly (hypothesis H2)
-    points: 1
-    count: 1
-    source: "TO FILL (GaR p. __)"
-  - id: pick_place_l1
-    name: Box picked from rack level 1 (~135 mm) and delivered (H1)
-    points: 1
-    count: 3
-    source: "TO FILL"
-  - id: pick_place_l2
-    name: Box picked from rack level 2 (~225 mm) and delivered (H1)
-    points: 1
-    count: 2
-    source: "TO FILL"
-  - id: pick_place_l3
-    name: Box picked from rack level 3 (~315 mm) and delivered (H1)
-    points: 1
-    count: 1
-    source: "TO FILL"
-  - id: object_id
-    name: Object (cube/cylinder/pyramid) identified / sorted (H3)
-    points: 1
-    count: 2
-    source: "TO FILL"
-  - id: no_cone_touch
-    name: No cone moved (H4)
-    points: 1
-    count: 1
-    source: "TO FILL"
-  - id: park
-    name: Parked in finish area (H5)
-    points: 1
-    count: 1
-    source: "TO FILL"
+# Official Advanced-category scoring (GaR p.24 and p.29) + per-strategy success estimates.
+# tools/score_calc.py turns this into expected scores (docs/03_strategy.md).
+official: true
+run_time_limit_s: 180            # GR p.18 §10.1
+surprise_rule_points: 50         # GaR p.24/p.29 - unknown until the event, excluded from expectations
+repair_factor: 0.5               # GR §10.12
+mission1:                        # Route Replanning, GaR p.24
+  leave_start: 1
+  requested_removed: 3           # x5
+  unrequested_stays: 1           # x4, only if >=1 requested box removed
+  one_in_workbench_zone: 10
+  one_outside_storage_zone: 10
+  on_workbench_full: 10          # x5
+  on_workbench_partial: 5
+  upright_on_mat: 2
+  parked: 10
+  n_requested: 5
+  n_unrequested: 4
+mission2:                        # Product Classification, GaR p.29
+  leave_start: 1
+  empty_box_stays: 3             # x3, only if >=1 product box at least partly on the correct row/level
+  one_outside_workbench_zone: 10
+  one_in_storage_zone: 10
+  correct_full: 15               # x4
+  correct_partial: 10
+  upright_on_mat: 5
+  parked: 10
+  n_boxes: 4
+  n_empty: 3
 
-# Per-task success probability per strategy (engineering estimates, see docs/03_strategy.md)
-# `attempts` = how many of `count` the strategy tries within the time limit.
+# Engineering estimates (see docs/03_strategy.md §2 for the reasoning).
+#  route   = P(blocked-aisle decision correct AND no cone knocked) - a failure ends the run early
+#  card    = P(one dot card decoded correctly)          classify = P(one product classified correctly)
+#  pick    = P(box picked on the first or second try)
+#  full / partial / floor = P(placement outcome | picked)
+#  in_time = P(trip i is started before the time check stops new trips), per trip
+#  keep    = P(an unrequested / empty rack box is not disturbed)
 strategies:
-  A_dead_reckoning:
-    read_cards:    {p: 0.90, attempts: 1}
-    pick_place_l1: {p: 0.40, attempts: 3}
-    pick_place_l2: {p: 0.25, attempts: 2}
-    pick_place_l3: {p: 0.00, attempts: 0}
-    object_id:     {p: 0.70, attempts: 2}
-    no_cone_touch: {p: 0.60, attempts: 1}
-    park:          {p: 0.50, attempts: 1}
-  B_odometry_vision_servo:
-    read_cards:    {p: 0.95, attempts: 1}
-    pick_place_l1: {p: 0.85, attempts: 3}
-    pick_place_l2: {p: 0.75, attempts: 2}
-    pick_place_l3: {p: 0.00, attempts: 0}   # needs lift stage 2 + rules allowing extension
-    object_id:     {p: 0.90, attempts: 2}
-    no_cone_touch: {p: 0.90, attempts: 1}
-    park:          {p: 0.85, attempts: 1}
-  C_lidar_slam:
-    read_cards:    {p: 0.95, attempts: 1}
-    pick_place_l1: {p: 0.85, attempts: 3}
-    pick_place_l2: {p: 0.75, attempts: 2}
-    pick_place_l3: {p: 0.00, attempts: 0}
-    object_id:     {p: 0.90, attempts: 2}
-    no_cone_touch: {p: 0.95, attempts: 1}
-    park:          {p: 0.92, attempts: 1}
+  A_odometry_tof_only:
+    route: 0.85
+    card: 0.95
+    classify: 0.80
+    pick: 0.45
+    full: 0.70
+    partial: 0.10
+    floor: 0.05
+    keep: 0.90
+    park: 0.70
+    in_time_m1: [1.0, 1.0, 0.9, 0.6, 0.3]
+    in_time_m2: [1.0, 1.0, 0.85, 0.6]
+  B_diffdrive_vision_servo:
+    route: 0.95
+    card: 0.98
+    classify: 0.85
+    pick: 0.85
+    full: 0.85
+    partial: 0.08
+    floor: 0.03
+    keep: 0.97
+    park: 0.85
+    in_time_m1: [1.0, 1.0, 1.0, 0.95, 0.7]
+    in_time_m2: [1.0, 1.0, 1.0, 0.9]
+  C_lidar_slam_plus_vision:
+    route: 0.96
+    card: 0.98
+    classify: 0.85
+    pick: 0.87
+    full: 0.86
+    partial: 0.08
+    floor: 0.03
+    keep: 0.97
+    park: 0.92
+    in_time_m1: [1.0, 1.0, 1.0, 0.9, 0.6]    # scan matching costs CPU and slows the planning loop
+    in_time_m2: [1.0, 1.0, 1.0, 0.85]
