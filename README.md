@@ -1,135 +1,146 @@
-# WRO 2027 Future Engineers – Smart Warehouse · Raspberry Pi 5 forklift robot
+# WRO 2027 Future Engineers – Smart Warehouse · Raspberry Pi 5 differential-drive forklift
 
-Autonomous car-like **forklift** for the WRO 2027 Future Engineers "Smart Warehouse" challenge
-(age group 18–23). Built around a **Raspberry Pi 5 (8 GB)** with Camera Module 3 Wide, OpenCV and
-picamera2. A Raspberry Pi Pico 2 handles the real-time motor, encoder, stepper and safety I/O.
-**Budget: $591 of $700.**
+An autonomous **forklift robot** for the WRO 2027 Future Engineers "Smart Warehouse" challenge,
+**Advanced age group (18–23)**.
+* A Raspberry Pi 5 (8 GB) with Camera Module 3 Wide, OpenCV and picamera2 handles vision,
+  planning and the missions.
+* A Raspberry Pi Pico 2 handles the real-time wheel control, the lift stepper and the safety
+  watchdogs.
+* Parts cost: **$622 of $700**.
+
+### 📘 [Engineering Documentation (organised by the official 2027 rubric)](docs/06_engineering_documentation.md)
 
 ![CAD render](cad/assembly_preview.png)
 
-> ## ⚠️ Read first: what the official sources were and were not
-> This repository was produced in one autonomous work session. That session's network policy
-> **blocked `wro-association.org` and `link.wro-association.org`**, so **none of the five official
-> PDFs** (General Rules, Game Rules, Game Mat, Dot Cards, Documentation Rubric) or the challenge
-> page could be read. No unofficial mirrors were used and **no 2027 rule was invented**.
->
-> What *was* available and used: the **official game-object kit** `ppatlux/wro-fe-smart-warehouse`
-> v1.0.2 (HP Robots / WRO). Its STL files and assembly manual give exact dimensions of the racks,
-> shelf heights, boxes (pallet legs!), workbench, cones and items.
->
-> **Step 1 for your team:** run `bash tools/fetch_official_docs.sh` on a normal connection and
-> fill in every **[TO FILL]** in `docs/01_rules_summary.md`. Most of the design is parameterised,
-> so the official numbers go into YAML files, not code.
+> **Status (11 Dec 2026): designed, coded and simulated, not built yet.**
+> Every rule used comes from the **official 2027 PDFs** (in `docs/official/`, cited by page).
+> Every result in this repository comes from **simulation or calculation**. The robot has not
+> been built or run on a real mat.
 
-## Contents (in the order the work was done; one git commit per step)
-
-| Step | File(s) | Status |
+## Robot overview
+| Subsystem | What | Code / files |
 |---|---|---|
-| 1. Rules summary | [`docs/01_rules_summary.md`](docs/01_rules_summary.md), `tools/fetch_official_docs.sh` | Partial: object data **verified** from the official STL; rules marked [PRIOR-SEASON] or [TO FILL] |
-| 2. Game-mat analysis | [`docs/02_game_mat_analysis.md`](docs/02_game_mat_analysis.md) | From the official render + STL; mat PDF missing |
-| 3. Strategy | [`docs/03_strategy.md`](docs/03_strategy.md), `config/scoring.yaml`, `tools/score_calc.py` | Done. Expected score on a placeholder point model. |
-| 4. Robot design | [`docs/04_robot_design.md`](docs/04_robot_design.md), [`docs/bom.csv`](docs/bom.csv), [`cad/forklift.scad`](cad/forklift.scad), [`cad/stl/`](cad/stl) (12 parts) | Done (v2 after the simulation finding) |
-| 5. Code + test plan + Pi setup | `src/wro_fe/`, `firmware/pico/main.py`, `tests/`, `deploy/`, [`docs/05_software.md`](docs/05_software.md), [`docs/05_test_plan.md`](docs/05_test_plan.md), [`docs/05_pi_setup.md`](docs/05_pi_setup.md) | Done. Tested in simulation only. |
-| 6. Engineering documentation | [`docs/06_engineering_documentation.md`](docs/06_engineering_documentation.md) + template folders | Done (prior-season rubric structure); photos/videos TODO |
-| 7. This README | – | Done |
+| Drive | 2× Pololu 25D 47:1 HP encoder gearmotors, 70 mm wheels, 210 mm track, 2 ball casters. Turns **on the spot**; every point (a carried box included) is within **180 mm** of the turning centre, to fit the 400 mm aisles. | `firmware/pico/main.py` (wheel PI 200 Hz), `src/wro_fe/control/` |
+| Fork / lift | single 30 × 3 mm aluminium tine in the box's 55 × 10 mm tunnel; NEMA17 stepper + GT2 belt + MGN9 rail, 200 mm travel | firmware `Lift` (PIO), `missions/primitives.py` (`pick`, `place`) |
+| Vision | Camera Module 3 Wide on a 400 mm mast, 45° down: dot cards, cones, box faces, products | `src/wro_fe/vision/`, `perception.py` |
+| Other sensors | BNO085 IMU, 3× VL53L1X ToF (station detection, walls, workbench), INA219, box-seated switch | `hal/pi_io.py` |
+| Safety | latching e-stop on motor power, Pico 250 ms command watchdog + 1 s hardware WDT | firmware, `docs/04` §3 |
+| Brain | A* route planning around the blocked aisles, visual re-localisation at every box, Missions 1 and 2 | `planning/`, `missions/` |
+
+## Repository map
+```
+docs/
+  official/                   official 2027 PDFs + text extracts (General Rules, Game Rules, Mat, Dot Cards, Rubric)
+  01_rules_summary.md         Step 1 – rules summary with page numbers
+  02_game_mat_analysis.md     Step 2 – field coordinates, access, dot-card logic
+  03_strategy.md              Step 3 – 3 strategies compared, chosen B, expected score
+  04_robot_design.md          Step 4 – concept, BOM, wiring + GPIO, power, printed parts
+  bom.csv                     parts list with links and prices (tools/bom_total.py)
+  05_software.md              Step 5 – architecture, missions, simulation results
+  05_test_plan.md             Step 5 – test stages 0–4 with pass criteria
+  05_pi_setup.md              Step 5 – OS, libraries, autostart, competition mode
+  06_engineering_documentation.md   Step 6 – THE engineering documentation (rubric I–V)
+cad/        forklift.scad (parametric OpenSCAD), stl/ (printable parts), assembly renders
+firmware/   pico/main.py  (MicroPython for the Pico 2)
+src/wro_fe/ Pi software:
+  main.py              entry point (start button → mission 1 or 2 → park)
+  missions/            standard.py (M1, M2), primitives.py (navigate, approach, pick, place, park)
+  planning/graph.py    field graph + A*
+  control/             odometry.py (encoders + IMU), motion.py (turns, line following, shifts)
+  vision/              dot_cards, cones, boxes, items (products)
+  hal/                 base.py (interface), pi_io.py (real robot), pico_link.py (UART), sim_io.py (simulator)
+  sim_world.py         random official setups + official scorer
+config/     robot.yaml, field.yaml, dot_cards.yaml, vision.yaml, scoring.yaml, mission_sequence.yaml
+deploy/     setup_pi.sh, wro-robot.service (autostart), competition_mode.sh
+tools/      sim_batch.py, score_calc.py, bom_total.py, calibrate_hsv.py, bench_vision.py, export_stl.sh
+tests/      61 pytest tests (vision, planning, control, firmware, full simulated runs)
+t-photos/ v-photos/ video/ schemes/ models/ other/   WRO template folders (photos/videos TODO)
+```
 
 ## Quick start
+**On any PC (simulation):**
 ```bash
-pip install opencv-python-headless pyyaml pytest
-python3 -m pytest -q                                   # 33 tests (vision, planning, control, firmware, full sim run)
-PYTHONPATH=src python3 -m wro_fe.main --sim --no-wait  # one simulated match, log in runs/
-PYTHONPATH=src python3 tools/sim_batch.py 10           # reliability over 10 noisy runs
-python3 tools/bom_total.py                             # BOM total
-python3 tools/score_calc.py                            # expected score per strategy
-bash tools/export_stl.sh                               # re-export STLs (needs OpenSCAD)
+pip install -r requirements.txt opencv-python-headless       # (adafruit-* packages are only needed on the Pi)
+python3 -m pytest -q                                                       # 61 tests
+PYTHONPATH=src python3 -m wro_fe.main --sim --mission 1 --seed 3 --no-wait # one simulated run, scored
+PYTHONPATH=src python3 tools/sim_batch.py 2 20                             # 20 random Mission 2 setups
+WRO_SIM_STRESS=2 PYTHONPATH=src python3 tools/sim_batch.py 1 20            # same with doubled noise
+python3 tools/score_calc.py      # expected score per strategy
+python3 tools/bom_total.py       # BOM total
+bash tools/export_stl.sh         # re-export STLs and renders (needs OpenSCAD)
 ```
-On the robot: see [`docs/05_pi_setup.md`](docs/05_pi_setup.md) (`sudo bash deploy/setup_pi.sh`; the
-robot autostarts and waits for the start button).
 
-## Design in one paragraph
-The official boxes stand on two leg strips that leave a **55 mm × 10 mm tunnel** facing the aisle,
-a pallet (measured from the official STL). So the robot is a forklift: one **40 × 3 mm aluminium
-tine** on a **stepper + belt + MGN9 rail lift** (tine 45–246 mm: workbench, rack levels 1 and 2), on
-an **Ackermann** base (130 mm wheelbase, rear 25D encoder gearmotor, servo steering). The **Pi 5**
-runs the vision (dot cards, box face, shelf lip, cones, items), A* planning on a field graph with
-cone re-planning, Stanley line tracking, model-predicted multi-point turns and visual
-re-localisation at every box. The **Pico 2** runs the 200 Hz wheel PID, encoder IRQs, PIO step
-generation, servo PWM and a 250 ms safety watchdog. Size **296 × 190 × 291 mm**, ~1.44 kg (est.).
+**On the robot:**
+1. Follow [`docs/05_pi_setup.md`](docs/05_pi_setup.md) (`sudo bash deploy/setup_pi.sh`).
+2. Copy `firmware/pico/main.py` to the Pico 2 (Thonny or `mpremote cp`).
+3. Run `sudo bash deploy/competition_mode.sh on 1` (radios off, Mission 1 program).
+4. Power on: two beeps, LED blinks. Press start.
 
-## ✅ What's done
-* Verified object geometry from the official 3D kit: shelf heights ≈135/225/315 mm, box 100 × 80 ×
-  50 mm with a 55 × 10 mm fork tunnel, workbench top ≈45 mm, cone Ø85 × 120 mm, items 40 × 40 × 30 mm.
-* Three strategies compared; **B (odometry + IMU + local vision servoing)** chosen.
-* Full parts list with links/prices: **$591** (Pi 5 8 GB, Active Cooler, Camera Module 3 Wide, Pico 2,
-  sensors, power, charger included).
-* Parametric OpenSCAD chassis + 12 STLs, envelope checked in CAD (296 × 190 × 291 mm).
-* Text wiring diagram with every Pi 5 GPIO and Pico pin, power budget.
-* Python package (`src/wro_fe`): HAL (real + simulator), vision, planning, control, missions,
-  runner, entry point. Pico 2 MicroPython firmware with serial protocol and watchdogs.
-* 33 passing unit tests. Simulator: **19/20 tasks served over 10 noisy runs, mean 149 s**.
-* Pi OS setup script, systemd autostart, competition-mode script, HSV calibration tool, test plan.
-
-## ⚠️ What's untested
-* **Nothing has run on real hardware.** No Pi, Pico, camera or sensor was available. All
-  hardware code (`hal/pi_io.py`, `firmware/pico/main.py`, `deploy/*`) is written to the
-  documented APIs but has **never been executed**. Expect first-boot bugs.
-* Vision was tested only on **synthetic images** (dot cards, item silhouettes). HSV thresholds
-  are starting values.
-* The steering/Stanley gains, PID gains and servo calibration are guesses tuned in the simulator.
-* The CAD was never printed. Tolerances (bearing pockets, rail screws, servo pocket) need a test print.
-* Prices and links were not re-checked online (vendor sites unreachable from the session).
-* **The simulator still records ~10 grazing body contacts per run** with racks/workbench, mostly
-  during multi-point turns in the *estimated* 480 mm aisles. The real aisle width decides whether
-  this is a problem (test T-F2).
-
-## 📝 What's assumed (verify each one)
-| # | Assumption | Where it lives |
+## Results so far (simulation, official field and scoring, Surprise Rule excluded)
+| | Mission 1 – Route Replanning | Mission 2 – Product Classification |
 |---|---|---|
-| A1 | Robot limits 300 × 200 × 300 mm, 1.5 kg, car-like steering, no wireless, power switch + start button (prior seasons) | `docs/01_rules_summary.md` §2, `config/robot.yaml` |
-| A2 | The robot may not grow after the start → top rack level not reachable | `docs/04_robot_design.md` |
-| A3 | Missions = move boxes like a forklift (H1), cards encode tasks (H2), items to identify (H3), cones block aisles (H4), park at the end (H5) | `docs/01_rules_summary.md` §5 |
-| A4 | Field layout (mat 3000 × 2000, rack positions, aisles ~480 mm, workbench position) is **estimated from the render** | `config/field.yaml` (`official: false`) |
-| A5 | Dot cards: 3 × 3 dot grid, portrait, read at the start; pattern→task table empty | `config/dot_cards.yaml` |
-| A6 | 3-minute run limit; 1 point per task (placeholder) | `config/robot.yaml`, `config/scoring.yaml` |
-| A7 | Boxes stand flush with the shelf face, narrow side to the aisle (official manual v1.0.1) | `geometry.py` |
-| A8 | Age group 18–23 as given by you; FE was historically 14–22 | `docs/01_rules_summary.md` §1 |
-| A9 | GitHub repo could not be created from the session (integration lacked permission) → delivered as a local git repo + zip | see below |
+| 20 random setups, nominal noise | **89.0 / 100** mean (87–100) | **98.8 / 100** mean (90–100) |
+| 20 setups, all noise doubled | 78.5 | 95.2 |
+| Rule violations (cone touched, blocked aisle entered) | 0 | 0 |
 
-## 🚀 Next steps for the team (priority order)
-1. **Get the official PDFs** (`tools/fetch_official_docs.sh`). Fill in `docs/01_rules_summary.md`,
-   `config/field.yaml`, `config/dot_cards.yaml` (`grid` + `table`), `config/scoring.yaml`. Then
-   re-run `tools/score_calc.py` and update `docs/03_strategy.md`.
-2. **Re-check A1/A2** against the 2027 General Rules. If the robot may extend, design the
-   telescopic 2nd lift stage for level 3. If the limits differ, change `cad/forklift.scad` parameters.
-3. **Order parts** (`docs/bom.csv`, verify prices). Print a test piece of each bearing/servo pocket first.
-4. Build and go through **`docs/05_test_plan.md` stage by stage**: bench → motion → field → full runs.
-5. Print the official field kit (`ppatlux/wro-fe-smart-warehouse`) and **measure the aisles**
-   (T-F2). If the multi-point turn doesn't fit, shorten `leg_mm`, change the approach, or shorten
-   the robot.
-6. Calibrate HSV at the venue (`tools/calibrate_hsv.py`) and lock the camera exposure.
-7. Add real photos/videos, draw the schematic (`schemes/`), and map the documentation onto the
-   **2027 rubric** headings.
-8. Push this repo to GitHub (it must be public for judging in prior seasons):
-   ```bash
-   # create an empty repo named wro-2027-fe-smart-warehouse on github.com first, then:
-   git remote add origin https://github.com/<user>/wro-2027-fe-smart-warehouse.git
-   git push -u origin main
-   ```
+Strategy estimate including real-world risk: **≈150 of 200** (`docs/03_strategy.md`).
 
-## Repository layout
-```
-cad/            forklift.scad (parametric), stl/ (12 printable parts), renders
-config/         robot, field, dot_cards, vision, mission_sequence, scoring (YAML)
-deploy/         setup_pi.sh, wro-robot.service (autostart), competition_mode.sh
-docs/           01–06 step documents, bom.csv
-firmware/pico/  main.py – Pico 2 MicroPython real-time firmware
-src/wro_fe/     Pi 5 Python package (hal, vision, control, planning, missions, main)
-tests/          pytest suite (+ synthetic image generators)
-tools/          fetch docs, BOM total, score calc, sim batch, HSV calibration, STL export, vision bench
-t-photos/ v-photos/ video/ schemes/ models/ other/   WRO FE template folders
-```
+## ✅ Done
+* All official 2027 sources read and summarised with page numbers. Field, cards and scoring are
+  encoded as YAML.
+* Three strategies compared with the official scoring; strategy B chosen.
+* Robot v3: parametric CAD and 9 printable STLs, BOM with links ($622), text wiring diagram,
+  Pi and Pico pin tables, power budget, e-stop.
+* Pico firmware: wheel speed control, encoders, PIO stepper, watchdogs, e-stop sensing.
+* Pi software for both missions, including:
+  * station detection, dot-card reading, cone / blocked-aisle detection, A* re-planning;
+  * precise pick and place with visual re-localisation, product classification;
+  * adaptive time management and parking.
+* Simulator with collisions, rule violations and the official scorer; 61 tests.
+* Pi setup with autostart (systemd), competition mode script, test plan, engineering documentation.
 
-## Credits and licences
-Game-object dimensions were measured from the official HP Robots / MORAVIA Consulting "Smart Warehouse
-set" for WRO Future Engineers (CC BY-NC-SA 4.0). No files from that kit are redistributed here.
-Our own code and CAD: choose a licence (e.g., MIT for code, CC BY-SA for CAD) before publishing.
+## ⚠️ Untested (needs the real robot)
+* **Nothing has run on hardware.** The firmware has only been compile-checked as Python
+  (MicroPython specifics: PIO and IRQs are untested). The Pi HAL (`pi_io.py`) has never talked to
+  real sensors.
+* The vision has only been tested on **synthetic images**: real lighting, the mat print, motion
+  blur and the real product shapes are untested.
+* The real box/tine fit, the stepper's step loss, the caster behaviour, battery life and the
+  thermals are untested.
+* CAD parts have not been printed. Hole patterns for the motor brackets, the Pi and the caster
+  should be checked against the real parts before printing.
+
+## 📝 Assumptions (also marked in the files)
+* Mat dimensions marked **[MAT]** in `config/field.yaml` were measured on the mat PDF (±5 mm).
+  The aisle travel line (200 mm from the rack front) and all poses are **[ours]**.
+* Prices are list prices as known in Dec 2026, without access to the vendor sites. Links are
+  searches or product pages. **Re-check before ordering.**
+* The robot mass (≈1.4 kg) and the centre of mass are CAD estimates.
+* Product shapes are taken from the official 3D kit. Colours and HSV thresholds are placeholders
+  until calibrated (T-F4).
+* The Surprise Rule (+50 per mission) is announced on competition day and is not in the software.
+* Simulator noise levels are engineering guesses; the stress mode doubles them to show the margin.
+
+## ▶️ Next steps for the team (in order)
+1. **Create the public GitHub repo** and push this history:
+   `git remote add origin https://github.com/<you>/wro-2027-fe-smart-warehouse.git && git push -u origin main`.
+   The automated session could not create it (the GitHub integration had no permission). GR 7.5:
+   the repo must be public.
+2. Print the official mat and 3D elements; **check `config/field.yaml` on the real mat** (T-F1).
+3. Order the parts (re-check prices); print the STLs; build; run test Stages 1–2 (bench, motion).
+4. Calibrate the camera, HSV and track width; run Stage 3 (field), then Stage 4 (20 full runs per mission).
+5. Fill the documentation TODOs:
+   * team and robot photos (`t-photos/`, `v-photos/`);
+   * wiring photo (`schemes/`);
+   * one video per mission with ≥ 30 s of autonomous operation (`video/video.md`, GR 7.18);
+   * real test results;
+   * **the AI-use evaluation paragraph** (GR 7.21).
+6. Keep committing on different dates as you build (GR 7.14). Tag the competition version
+   (`git tag -a v1.0-competition`, GR 7.15).
+7. Practise for the Surprise Rule: keep the mission code modular (`missions/standard.py`).
+
+## AI use and external resources
+This repository was produced with substantial help from an AI coding assistant (Claude, Anthropic).
+The disclosure required by GR 7.20–7.21 is in
+[`docs/06_engineering_documentation.md` §VI](docs/06_engineering_documentation.md#vi-external-resources-and-ai-use-gr-p-1213-720722).
+The team must add how it verified and adapted the outputs.
