@@ -1,93 +1,110 @@
-# Step 2 – Game mat analysis: zones, dot-card logic, hardest parts
+# Step 2 – Game mat analysis (official 2027 mat)
 
-> Source status: the Game Mat PDF and the Dot Cards PDF could **not** be downloaded in this session
-> (see `01_rules_summary.md`). This analysis uses the **official render and assembly manual**
-> from the HP Robots / WRO game-object kit (MAN p. 1, `images/Cam_3_Side.png` in
-> `ppatlux/wro-fe-smart-warehouse`) plus exact geometry measured from the official STL files.
-> Every number that comes from the render rather than from the STL is marked *(est.)*.
+Sources: **GaR** = Game Rules v2, **MAT** = official Game Mat PDF (one page, 6695 × 6480 pt, scale
+0.354 px/mm when rendered at 9 dpi), **DC** = Dot Cards PDF. All numbers are in
+[`config/field.yaml`](../config/field.yaml). Each one is tagged `[GaR p.N]` (printed in the rules),
+`[MAT]` (measured on the mat PDF, ±5 mm) or `[ours]` (our own choice).
 
-## 1. Zones visible on the official render
+## 1. Coordinate frame and layout
+
+The **x** axis runs across the rack rows, from the **A-side wall** (Order List Areas 1–3, Aisle 1,
+the "A" floor letter) at x = 0 to the **C-side wall** at x = 2286. The **y** axis runs along the rows,
+from the far wall at y = 0 to the **workbench wall** at y = 2362. Heading 0° points along +x and 90° along +y.
 
 ```
-          +------------------------------------------------------------+
-          |  [P]                                                  ...  |   [P] = yellow vehicle icon
-          |   S   ##########    ##########    ##########               |        (start / parking?)
-          |   T   # RACK 1 #    # RACK 2 #    # RACK 3 #       S       |
-          |   O   ##########    ##########    ##########       T       |   ## = rack, 900 x 120 mm,
-          |   R        ^cone         ^cone         ^cone  ^cone O      |        3 levels
-          |   A                                                R       |
-          |   G           (central logo, cube/cyl/pyr)         A       |
-          |   E                                                G       |
-          |                                                    E       |
-          | 1..6 grid     ========== WORKBENCH ==========              |
-          |                     WORKBENCH ZONE                    [P]  |
-          +------------------------------------------------------------+
+ y=2362 +----------------------- workbench wall --------------------------------+
+        | [1][2][3]         ######## WORKBENCH 720x120 ########       [4][5][6]  |  order areas y≈2227
+        |                   :      Workbench Zone (dashed)      :                |
+ y=1911 |[A]=start/park     :...................................:  start/park[C]|  charging stations
+        |                                                                        |
+ y=1640 |  - - - - - - - - - - corridor (robot lane, ours) - - - - - - - - - - - |
+ y=1360 |  - - - - - - - - Storage Zone line - - - - - - - - - - - - - - - - - - -|
+        |    ¦c¦      | 1 |   ¦c¦   | 4 |   ¦c¦   | 7 |     ¦c¦                  |  c = cone squares y=1318
+        |  Aisle 1    | 2 | Aisle 2 | 5 | Aisle 3 | 8 |  Aisle 4                 |  units 320 mm, middle level
+        |  (563)      | 3 |  (400)  | 6 |  (400)  | 9 |  (563)                   |  225 mm
+ y=400  |    ¦c¦             ¦c¦           ¦c¦             ¦c¦                  |  c = cone squares y=443
+ y=0    +------------------------------------------------------------------------+
+        x=0   363   563 623 683  883   1083 1143 1203 1403 1603 1663 1723 1923        2286
 ```
 
-| Zone (render text) | What we see | Likely purpose (hypothesis) |
+| Element | Position (field frame) | Source |
 |---|---|---|
-| **STORAGE ZONE** ×2 | Text along the left and right edges, with yellow dashed borders *(est.)* | Rack area and/or delivery lanes for boxes |
-| **Racks 1–3** | Three parallel racks, long axis pointing "north–south" in the render; boxes on all levels, narrow side facing the aisle | Pick-up / put-away locations: 3 racks × 3 bays × 3 levels = **27 slots** (each bay is 300 mm wide and can hold 2 boxes → up to 54 box positions) |
-| **Aisles** | The gaps between racks *(est. 300–400 mm, render perspective)*. Cones stand at aisle ends. | Driving lanes; cones = "maintenance" blockages |
-| **WORKBENCH ZONE** | Low workbench (top ≈ 45 mm) near the front edge, with a box holding a cube | Picking / packing station; where objects are put into boxes, or boxes are delivered |
-| **Centre** | WRO / "Future Engineers" logo; cube, cylinder and pyramid placed nearby | Objects to identify / transport |
-| **Yellow vehicle icons** (2 corners) | Car / forklift pictogram | Start and/or parking (finish) area |
-| **Numbered edge (1–6)** | Grid numbering on one edge | Coordinate system, probably what dot cards refer to |
+| Rack rows 1/2/3 (units 1–3, 4–6, 7–9) | centre x = 623 / 1143 / 1663, y = 400…1360 | GaR p. 8 Fig. 3, p. 15 Fig. 14 |
+| Unit centres (workbench end first) | y = 1200 / 880 / 560 | derived (960 mm / 3) |
+| Box face (standard placement) | row centre ± 50 mm, middle level top surface 225 mm | GaR p. 9, 11 |
+| Aisle travel lines 1–4 | x = 363 / 883 / 1403 / 1923 | ours = 200 mm from the rack front; the outer-aisle cone squares are printed on this line [MAT] |
+| Cone squares | on every travel line at y = 1318 and y = 443 | MAT |
+| Workbench | x = 783…1503, y = 2242…2362, top 45 mm | GaR p. 10, MAT |
+| Charging stations A / C | pad centre (155, 1911) / (2131, 1911), ≈127 × 155 mm | GaR p. 12 Fig. 9 (400 mm + 100 mm), MAT |
+| Order List Areas 1–6 | x = 226, 375, 536 / 1764, 1919, 2080; y = 2227 | GaR p. 14 Fig. 13, MAT |
+| Workbench Zone | ≈ x 650…1636, y 1916…2362 | MAT (est. ±20 mm) |
+| Storage Zone | y < ≈1360 (dashed line at the rack ends) | GaR p. 14 Fig. 12, MAT (est.) |
 
-**Robot software consequence:** the field is modelled in `config/field.yaml` as **named nodes**
-(rack bay faces, workbench slots, parking, aisle waypoints) with **x, y, heading**. Every coordinate
-is a parameter. The team measures the real mat once (≈ 30 min with a tape measure) and the planner
-uses those numbers. No hard-coded geometry is in the Python code.
+**The robot does not use floor graphics (GaR p. 4–5: they are decoration).** It localises from
+walls (side ToF), rack fronts, boxes (camera), the workbench (camera and ToF) and the IMU heading.
 
-## 2. Dot-card logic
+## 2. Key geometric facts that drive the design
+1. **Inner aisles are 400 mm wide**, and every box is reached by facing a rack from an aisle. A robot
+   that must **turn 90° inside an aisle** needs a swept radius below 200 mm. This rules out car-like
+   steering, which would need a multi-point turn of about 60 cm, and leads to a **differential drive
+   turning on the spot** with every point (fork and carried box included) within **R ≤ 175 mm** of the
+   wheel axis. That leaves 25 mm of clearance on each side.
+2. **The box face is 210 mm from the aisle centre.** With the fork tip 170 mm from the turning centre,
+   the tip stops 40 mm from the face. Inserting 75 mm under the box moves the body front (at +70 mm)
+   to 15 mm from the rack front, so the robot never touches the rack.
+3. **Only two heights matter:** the middle rack level at 225 mm and the workbench at 45 mm
+   (GaR p. 17, p. 25). The bottom and top levels are never used.
+4. **Blocked aisles come in only two layouts, {2, 4} or {3, 1}** (GaR p. 22). It is therefore enough
+   to see whether there are cones in aisle 2 or in aisle 3. Both aisles are visible from one pose,
+   `cone_look`, at (1143, 1760), facing the racks.
+5. **Service plan per layout.** Each open inner aisle gives access to two rows:
 
-The official **Dot Cards** PDF is a [TO FILL]. What we can design for safely:
+| Blocked aisles | Row 1 (units 1–3) | Row 2 (4–6) | Row 3 (7–9) |
+|---|---|---|---|
+| {2, 4} | aisle 1, heading 0° | aisle 3, heading 180° | aisle 3, heading 0° |
+| {3, 1} | aisle 2, heading 180° | aisle 2, heading 0° | aisle 4, heading 180° |
 
-* Cards are printed sheets with **dark dots on a light background**. The name suggests the
-  information is in the **count and/or position** of the dots (like dice / domino / braille cells),
-  and maybe their **colour**.
-* The reader in `src/wro_fe/vision/dot_cards.py` is therefore **encoding-agnostic**:
-  1. Find the card: the largest bright, 4-cornered contour. Perspective-warp it to a fixed
-     200 × 280 px canvas, so the card can be read from an angle.
-  2. Find the dots: adaptive threshold + `SimpleBlobDetector` (circularity > 0.7). Each dot's
-     colour is classified in HSV (black / red / green / blue / yellow).
-  3. Snap the dots to a **rows × cols grid** (grid size from `config/dot_cards.yaml`).
-  4. Output **count**, **bit-matrix**, **per-colour count** and an **orientation-invariant
-     key** (the minimum over 4 rotations, if the card can be placed rotated).
-  5. Look the key up in a **table in `config/dot_cards.yaml`** that maps pattern → task
-     (e.g., `{rack: 2, bay: 3, level: 1}`). The table is empty until the Dot Cards PDF is read.
-     Entering it is the only step needed to "teach" the robot the 2027 encoding.
-* **Robustness:** read each card over ≥ 5 frames and take a majority vote. If the vote is not
-  unanimous, drive 50 mm closer and re-read. Log every card image to `/home/pi/runs/<timestamp>/`
-  for after-run debugging.
+6. **The start station is random (A or C).** We always place the robot with its rear bumper against
+   the side wall, facing into the field (A: heading 0°, C: heading 180°). Its left ToF then sees the
+   workbench wall at about 331 mm at A, or the far wall at about 1791 mm (or out of range) at C. The
+   right ToF sees the opposite. The robot works out its station by itself, so nothing is entered
+   after randomisation (GR 6.14). Because the robot is larger than the 127 × 155 pad, it covers the
+   whole pad, as GaR p. 12 requires.
 
-## 3. The hardest parts, ranked (all derived from the official STL geometry)
+## 3. Dot cards (DC p. 1, 3; GaR p. 18)
+* There are nine portrait cards, 120 × 80 mm. The number of dots (1–9) is the rack-unit number, and
+  the patterns are die faces on a 3 × 3 grid. They were checked against the PDF and stored in
+  `config/dot_cards.yaml`: 1 = centre; 2 and 3 = the anti-diagonal; 4 = corners; 5 = corners + centre;
+  6 = two columns; 7 = 6 + centre; 8 = all but the centre; 9 = all.
+* **We decode by counting the dots.** A count does not change when the card is turned 180° and does
+  not depend on exact grid snapping. The pattern match then acts as a confidence check: if the
+  pattern does not match the count, the robot re-reads with a closer or high-resolution frame.
+* In Mission 1, five cards lie in areas 1–5 and area 6 is empty. Reading area 6 as empty is a
+  self-test. Cards 1–3 are read from `read_A` and cards 4–5 from `read_C`. Each card is about 300 mm
+  in front of the camera, with a high-resolution still at 2304 × 1296 (one dot ≈ 25 px).
+* **Unit → slot:** row = ⌈u/3⌉. Position in the row = (u−1) mod 3, counted from the workbench end.
 
-1. **Fork entry into the pallet tunnel (vertical tolerance).** The tunnel under each box is only
-   **10 mm high**: shelf top to box bottom (2 mm leg base bar + 8 mm blocks). With a **3 mm** fork
-   tine, the fork height must be correct to **±3.5 mm**, at shelf heights of ≈135 / 225 / 315 mm.
-   *Mitigation:* stepper-driven lift (0.025 mm/microstep, homes on a limit switch at every start). Fork
-   height is set **relative to the measured shelf edge**: the camera sees the red shelf lip. The tine
-   tip is chamfered to 2 mm, so it self-centres.
-2. **Fork entry (lateral tolerance).** The tunnel is **55 mm wide**; the fork tine is **40 mm**, so the
-   allowed lateral error is **±7.5 mm**, and the yaw error must be < ~3° over 100 mm depth.
-   *Mitigation:* final approach at 0.1 m/s under visual servoing on the box's front face (green
-   blob centroid + edges). Front ToF sensor measures the distance to the box.
-3. **Height envelope vs. top shelf.** The top shelf surface is at **≈315 mm**, higher than a 300 mm
-   robot (prior-season limit). If the 2027 rules don't allow the robot to extend after the start, the
-   top level is out of reach for **every** team. The lift is designed for ≤ 240 mm fork height
-   (levels 1–2 + workbench), with a bolt-on second stage as an option (Step 4).
-4. **Car-like steering in narrow aisles.** Wheelbase 130 mm, max steer 32° → minimum turning radius
-   R = L / tan δ ≈ **208 mm** (rear-axle centre). A U-turn needs ≈ 2R + 190 mm ≈ **610 mm**, wider
-   than an aisle *(est.)*. → The planner uses **forward-in / reverse-out** manoeuvres (a real
-   forklift does the same) and 3-point turns at aisle ends.
-5. **Carrying a box changes the robot.** A box adds ~40 g plus contents, moves the centre of mass
-   forward and **blocks the front camera's view**. The camera is mounted **above the fork carriage,
-   looking over the fork**, and with a box raised it uses the side ToF sensors and odometry.
-6. **Cones.** Each cone (Ø 85 mm) can block an aisle end. They are detected by orange HSV + size.
-   The graph planner deletes the edge and re-plans.
-7. **Lighting.** Competition halls have uneven light. The camera uses manual exposure and white
-   balance, fixed at calibration. HSV thresholds live in YAML with a calibration tool
-   (`tools/calibrate_hsv.py`).
-8. **Lap time.** If GaR has a time limit (prior seasons: 3 min), each pick-and-place cycle must take
-   ≤ 25–30 s to serve ~5–6 boxes.
+## 4. Mission flow on the mat (Advanced)
+
+**Mission 1 – Route Replanning (GaR p. 21–24).** Detect the start station → read cards 1–3 → cross
+the field along y ≈ 1880 and stop at `cone_look` → decide between the {2, 4} and {3, 1} layouts →
+read cards 4–5 → serve the 5 requested units. Units are grouped by the aisle that serves them, the
+nearest group first. Each unit is one trip: aisle → unit → turn → pick → back out → corridor →
+workbench slot → place. The robot then parks at the nearer station (any overlap counts).
+
+**Mission 2 – Product Classification (GaR p. 25–29).** Detect the start station → stand in front of
+the workbench and classify the product in each of the 4 boxes from above (camera at 400 mm) → look
+for cones → plan: block → row 1, cylinder → row 2, pyramid → row 3, each into an unoccupied unit.
+The robot checks occupancy with the camera when it faces a unit, and the empty boxes on the racks
+must stay where they are. It picks each box from the workbench, places it on the middle level of a
+free unit in the right row, and then parks.
+
+## 5. Hardest parts (ranked) and how we handle them
+| # | Difficulty | Why it is hard | Mitigation |
+|---|---|---|---|
+| 1 | **Fork alignment into the 55 mm tunnel** (40 mm tine, ±7.5 mm) | odometry error after 2 m is about 20–30 mm | Visual servo on the box face (lateral error to ±3 mm), a final square-up turn in place, and lateral correction by turn–drive–turn on the spot (a differential drive makes this exact) |
+| 2 | **Turning in the 400 mm aisles** | 25 mm clearance on each side | Side ToF centring (rack board fronts at 135 mm), all swept points within R ≤ 175 mm, and turns only on `travel_x` |
+| 3 | **Never entering a blocked aisle** | a wrong decision ends the run (GaR p. 23) | Only 2 layouts, so the decision is binary; both aisles are checked for consistency; with low confidence the robot moves 300 mm closer and looks again |
+| 4 | **Product classification from above** | silver parts with small 40 × 40 × 30 shapes and box walls | Camera at 400 mm, a fixed exposure, silhouette features; tested on synthetic images, real-image calibration listed under Next steps |
+| 5 | **Time: 5 boxes in 180 s** | each trip is about 25 s | 500 mm/s cruise, trips sorted by aisle, and a time check before every trip (park reserve 15 s) |
+| 6 | **Free units in Mission 2** | which unit holds the empty box is random | Look before inserting; the second free unit of the row is the fallback |
