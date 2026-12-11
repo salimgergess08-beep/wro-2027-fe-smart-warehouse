@@ -1,0 +1,98 @@
+=== page 1 ===
+Future Engineers 2027- Documentation Rubric
+   1    Mechanical Design, Mobility and Manipulation
+
+
+WHAT IS EVALUATED                                                                 WHAT EVALUATORS ARE LOOKING FOR
+
+Chassis, mobility, manipulation mechanisms, accuracy and stability.               Justified design choices, technical understanding, testing and improvement.
+
+A: 20 pts                                                   B: 15 pts                                   C: 10 pts                                  D: 0 pts
+Design decisions justified using dimensions, torque,        Chassis, drive system and manipulation      Main components and mechanisms             No meaningful information
+speed, stability and accuracy considerations.               mechanisms clearly explained with           described, but reasoning,                  about mechanical design,
+Alternatives and trade-offs discussed. Testing and          photographs, diagrams or drawings.          dimensions, diagrams or testing are        mobility or manipulation.
+iterations demonstrate improvements.                        Main choices described. Mechanical          incomplete.
+                                                            system reproducible.
+
+
+
+  2     Power, Electronics and Sensor Architecture
+
+
+WHAT IS EVALUATED                                                                    WHAT EVALUATORS ARE LOOKING FOR
+
+Power supply, batteries, controllers, onboard computers, wiring, electronic          Well-planned power and electronic architecture, justified sensor choices,
+interfaces, sensor selection and placement, calibration and reliability.             understanding of sensor limitations and evidence of calibration and testing.
+
+A: 20 pts                                                     B: 15 pts                                    C: 10 pts                                  D: 0 pts
+Complete architecture justified. Power consumption,           Clear wiring or system diagrams. Power       Components are listed, but                 No meaningful
+sensor trade-offs, placement and calibration explained.       supply, controllers, interfaces and          diagrams, calibration, power               information about
+Failure modes considered and reliability improvements         sensors explained. Sensor selection and      reasoning or design justification are      electronics, power or
+demonstrated.                                                 placement described. System                  incomplete.                                sensors.
+                                                              reproducible.
+
+
+
+                                    World Robot Olympiad and the WRO logo are trademarks of the World Robot Olympiad Association Ltd. ©2027
+                                                                                  Page 1 / 3
+=== page 2 ===
+   3     Software Architecture, Autonomous Navigation and Perception
+
+
+WHAT IS EVALUATED                                                                      WHAT EVALUATORS ARE LOOKING FOR
+
+Software structure, control logic, navigation and route planning, localization,        Clear explanation of algorithms and autonomous behaviour, processing of environmental
+environmental perception, object recognition, manipulation control and                 information, mission logic, handling of unexpected situations and testing.
+mission strategy.
+
+A: 20 pts                                                          B: 15 pts                               C: 10 pts                              D: 0 pts
+Well-structured and justified software architecture.               Flowchart, state machine or             Basic software and mission             Source code without
+Algorithms and autonomous strategy explained. Edge                 architecture diagram provided. Main     description, but architecture,         meaningful explanation, or
+cases and recovery behaviour addressed. Testing, tuning            modules explained. Navigation,          algorithms, logic or testing are       autonomous strategy cannot
+and performance metrics documented.                                perception and mission strategy         incomplete or unclear.                 be understood.
+                                                                   understandable and reproducible.
+
+
+   4     Systems Integration, Testing and Engineering Decisions
+
+
+WHAT IS EVALUATED                                                                       WHAT EVALUATORS ARE LOOKING FOR
+
+Integration of mechanical, electronic and software systems, engineering                 Evidence of a structured engineering process, understanding of subsystem interactions,
+constraints, design alternatives, trade-offs, testing, iterations, failures and risk    justified design decisions and improvements based on testing.
+mitigation.
+
+A: 20 pts                                                            B: 15 pts                             C: 10 pts                                 D: 0 pts
+Integrated system clearly explained. Constraints, alternatives       Main subsystems and interactions      Some decisions, tests or modifications    No meaningful evidence of
+and trade-offs identified. Decisions supported by                    explained. Relevant constraints,      described, but reasoning is               integration, testing or
+measurements or tests. Iterations, failures, risks and               tests, modifications and decisions    incomplete. Subsystem interactions are    engineering decisions.
+corrective actions documented.                                       described, with some limited          unclear.
+                                                                     analysis.
+
+
+                                        World Robot Olympiad and the WRO logo are trademarks of the World Robot Olympiad Association Ltd. ©2027
+                                                                                      Page 2 / 3
+=== page 3 ===
+  5     Reproducibility, Documentation and Repository Quality
+
+
+WHAT IS EVALUATED                                                                    WHAT EVALUATORS ARE LOOKING FOR
+
+Documentation clarity, GitHub structure, README, source-code completeness,           Public and accessible materials, meaningful development history, clear instructions,
+commit history, technical files, setup instructions, version identification and      relevant technical files, and sufficient information to reproduce the robotic system.
+reproducibility.
+
+A: 20 pts                                                         B: 15 pts                            C: 10 pts                               D: 0 pts
+Complete, well-organized documentation and repository.            Clear documentation and              Repository and documentation            Documentation or repository
+Relevant code, configurations, diagrams and manufacturing         repository with essential code,      exist, but structure, files, links or   missing, inaccessible or too
+files included. Meaningful version history and clear              technical files and instructions.    instructions are incomplete.            incomplete for meaningful
+competition version. System fully reproducible with minimal       Required meaningful commits          Reproducibility is limited.             evaluation.
+additional information.                                           included. System reproducible
+                                                                  with reasonable effort.
+
+
+
+
+                                    World Robot Olympiad and the WRO logo are trademarks of the World Robot Olympiad Association Ltd. ©2027
+                                                                                  Page 3 / 3
+
