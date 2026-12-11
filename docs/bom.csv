@@ -2,31 +2,30 @@ category,item,qty,unit_usd,link,notes
 Compute,Raspberry Pi 5 8GB,1,95.00,https://www.raspberrypi.com/products/raspberry-pi-5/,Main computer (vision + planning). List price after the 2025 memory price rise; check
 Compute,Raspberry Pi Active Cooler (Pi 5),1,5.00,https://www.raspberrypi.com/products/active-cooler/,Required: sustained OpenCV load throttles without it
 Compute,Raspberry Pi microSD 64GB A2 (or SanDisk Extreme 64GB A2),1,12.00,https://www.raspberrypi.com/products/sd-cards/,Raspberry Pi OS 64-bit
-Vision,Raspberry Pi Camera Module 3 Wide (120 deg),1,35.00,https://www.raspberrypi.com/products/camera-module-3/,"IMX708, autofocus, HDR. Wide FOV sees the box + shelf lip at 100 mm"
-Vision,Pi 5 camera cable 22-15 pin 300 mm,1,3.00,https://www.raspberrypi.com/products/camera-cable/,Pi 5 uses the small 22-pin connector; 300 mm reaches the mast top
+Vision,Raspberry Pi Camera Module 3 Wide (120 deg),1,35.00,https://www.raspberrypi.com/products/camera-module-3/,"IMX708, 102 deg H FOV; on the mast top at 400 mm, 45 deg down: reads cards, sees cones down the aisles, looks into boxes from above"
+Vision,Pi 5 camera cable 22-15 pin 500 mm,1,4.00,https://www.raspberrypi.com/products/camera-cable/,Camera at 400 mm on the mast top
 Real-time I/O,Raspberry Pi Pico 2 H (with headers),1,7.00,https://www.raspberrypi.com/products/raspberry-pi-pico-2/,"Encoder counting, PWM, stepper pulses, safety watchdog (see why in 04_robot_design.md)"
-Drive,Pololu 20.4:1 25D Metal Gearmotor LP 12V with 48 CPR encoder,1,45.00,https://www.pololu.com/category/116/25d-metal-gearmotors,"~500 rpm, low current (stall ~1.1 A); single drive motor on the rear axle"
-Drive,Pololu 25D metal gearmotor bracket pair,1,8.00,https://www.pololu.com/product/2676,Bolts to slotted base plate
-Drive,Pololu DRV8874 single brushed DC motor driver carrier,1,11.00,https://www.pololu.com/product/4035,"PH/EN control, current sense to Pico ADC"
-Drive,Pololu Wheel 70x8mm pair (black),2,9.00,https://www.pololu.com/category/267/pololu-wheels,Rear driven pair + spare tyres for front printed hubs
-Drive,Pololu universal aluminium mounting hub 6 mm pair,1,8.00,https://www.pololu.com/category/77/mounting-hubs,Rear wheels on 6 mm axle
-Drive,6 mm steel D-shaft 200 mm + 626ZZ bearings (x2) + M5x30 bolts/625ZZ (x4),1,14.00,https://www.mcmaster.com/,Rear axle and front wheel bearings (any hobby store)
-Steering,Metal-gear standard servo MG996R-class (digital),1,12.00,https://www.amazon.com/s?k=MG996R+digital+servo,"~10 kg·cm at 6 V; any standard-size digital servo fits the pocket (40.7 x 19.7 mm)"
-Steering,M3 ball links + M3 threaded rod (tie rods),1,8.00,https://www.amazon.com/s?k=M3+ball+link+rc,Ackermann linkage
+Drive,Pololu 47:1 25D Metal Gearmotor HP 12V with 48 CPR encoder (#4865),2,47.00,https://www.pololu.com/product/4865,~210 rpm -> 0.77 m/s free with 70 mm wheels; 2249 counts/wheel rev (0.098 mm/count). Left + right drive (differential)
+Drive,Pololu 25D metal gearmotor bracket pair,1,8.00,https://www.pololu.com/product/2676,"Motors hang under the base plate, axis = turning axis"
+Drive,Pololu DRV8874 single brushed DC motor driver carrier,2,11.00,https://www.pololu.com/product/4035,"One per drive motor; PH/EN control, current sense to Pico ADC"
+Drive,Pololu Wheel 70x8mm pair (black),1,9.00,https://www.pololu.com/category/267/pololu-wheels,Left + right drive wheels
+Drive,"Pololu ball caster with 3/4"" metal ball (#955)",2,5.00,https://www.pololu.com/product/955,"Rear support caster + front anti-tip caster (3 mm above ground), on printed spacers"
+Drive,Pololu universal aluminium mounting hub 4 mm shaft pair (#1081),1,8.00,https://www.pololu.com/product/1081,25D gearmotors have a 4 mm D-shaft
 Lift,NEMA17 pancake stepper 17HS08-1004S (1.0 A),1,11.00,https://www.omc-stepperonline.com/nema-17-bipolar-1-8deg-13ncm-18-4oz-in-1a-3-5v-42x42x20mm-4-wires-17hs08-1004s,Belt drive for fork carriage
 Lift,BIGTREETECH TMC2209 V1.3 stepper driver,1,8.00,https://biqu.equipment/products/bigtreetech-tmc2209-stepper-motor-driver-for-3d-printer-board-vs-tmc2208,Silent; 1/16 microstep; StallGuard optional
 Lift,MGN9 linear rail 250 mm with MGN9C carriage,1,16.00,https://www.amazon.com/s?k=MGN9C+250mm+linear+rail,Cut/print to 230 mm usable
 Lift,GT2 belt 6 mm (1 m) + 20T pulley 5 mm bore + idler,1,9.00,https://www.amazon.com/s?k=GT2+20T+pulley+idler+belt+kit,0.025 mm per microstep (1/8)
 Lift,Aluminium flat bar 40 x 3 mm (1 m),1,9.00,https://www.amazon.com/s?k=aluminum+flat+bar+40mm+x+3mm,Fork tine (70 mm piece); rest = spares
+Lift,Aluminium square tube 10 x 10 x 1 mm (1 m),1,7.00,https://www.amazon.com/s?k=10mm+aluminum+square+tube,Camera post from the mast top (320 mm) to 400 mm
 Lift,Micro limit switches (pack),1,6.00,https://www.amazon.com/s?k=micro+limit+switch+lever,Lift home + box-seated switch
 Sensors,Adafruit BNO085 9-DOF IMU (STEMMA QT),1,25.00,https://www.adafruit.com/product/4754,On-chip sensor fusion -> stable yaw
-Sensors,Pololu VL53L1X ToF distance sensor carrier,3,13.00,https://www.pololu.com/product/3415,"Front (box distance), left + right (wall/rack distance)"
+Sensors,Pololu VL53L1X ToF distance sensor carrier,3,13.00,https://www.pololu.com/product/3415,"Front (workbench / wall distance), left + right at 135 mm height (station detection, wall and rack-front distance)"
 Sensors,Adafruit INA219 current/voltage sensor,1,10.00,https://www.adafruit.com/product/904,Battery voltage/current logging and low-battery stop
-Power,3S 11.1 V 2200 mAh LiPo (XT60),1,25.00,https://www.amazon.com/s?k=3S+2200mAh+lipo+xt60,"~25 min run time at ~4 W avg Pi + motors"
+Power,3S 11.1 V 2200 mAh LiPo (XT60),1,25.00,https://www.amazon.com/s?k=3S+2200mAh+lipo+xt60,~25 min run time at ~4 W avg Pi + motors
 Power,LiPo balance charger (e.g. ISDT/HTRC B6-class) + LiPo safety bag,1,40.00,https://www.amazon.com/s?k=lipo+balance+charger+b6,Skip if the team already owns one
 Power,Pololu 5 V 5.5 A step-down regulator D36V50F5,1,25.00,https://www.pololu.com/product/4091,Pi 5 needs 5 V/5 A under load (camera + USB + CPU)
-Power,Pololu 6 V 3.2 A step-down regulator D36V28F6,1,13.00,https://www.pololu.com/category/131/step-down-voltage-regulators,Dedicated servo rail (servo stalls must not brown out the Pi)
-Power,Rocker switch 10 A + 5 A inline blade fuse + XT60 pigtails,1,10.00,https://www.amazon.com/s?k=xt60+pigtail+inline+fuse,Main power switch (rules: one main switch)
+Power,Rocker switch 10 A + 5 A inline blade fuse + XT60 pigtails,1,10.00,https://www.amazon.com/s?k=xt60+pigtail+inline+fuse,The ONE main power switch (GR 6.10)
+Power,"22 mm latching emergency-stop mushroom switch, NC, 10 A",1,9.00,https://www.amazon.com/s?k=22mm+emergency+stop+switch+latching+NC,GR 6.18: cuts motor + stepper power in hardware (no software involved); Pi keeps logging
 UI,16 mm momentary push button with LED (start),1,4.00,https://www.adafruit.com/product/1439,Start button
 UI,Piezo buzzer 3.3 V,1,2.00,https://www.adafruit.com/product/1536,Audible status
 Build,PETG filament 1 kg,1,20.00,https://www.amazon.com/s?k=petg+filament+1kg,All printed parts ~ 0.45 kg incl. failed prints

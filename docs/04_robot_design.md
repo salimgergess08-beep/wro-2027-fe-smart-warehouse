@@ -1,100 +1,132 @@
-# Step 4 – Robot design
+# Step 4 – Robot design v3: differential-drive forklift on a Raspberry Pi 5
+
+> **Revision note.** Versions v1 and v2 used car-like (Ackermann) steering, a requirement of past
+> Future Engineers seasons, and a 300 × 200 × 300 mm envelope. Both assumptions were made before the
+> official 2027 PDFs could be read. The 2027 rules allow **any drive** and a
+> **500 × 500 × 500 mm / 6 kg** robot (GR p. 7–8 §5.3, 5.6, 5.8), and the field has **400 mm inner
+> aisles** in which the robot must turn 90° to face a rack. A car-like robot of any useful size
+> cannot turn there, so **v3 is a differential-drive robot that turns on the spot.** The
+> architecture is otherwise unchanged: Pi 5, Pico 2, stepper lift and a single fork tine.
 
 ![assembly](../cad/assembly_preview.png)
 
-*OpenSCAD render of `cad/forklift.scad` (assembly view; reference parts such as wheels, motor,
-battery and Pi are simplified blocks). Side view: `cad/assembly_side.png`.*
+## 1. Concept
 
-## 1. Concept: a small Ackermann forklift ("reach truck")
+| Decision | Choice | Reason |
+|---|---|---|
+| Drive | **2 × Pololu 25D 47:1 HP gearmotors with encoders + 2 ball casters** (tricycle with an anti-tip caster) | turns on the spot about the wheel axis; easy, exact lateral corrections (turn, drive, turn) |
+| Swept radius | **every point ≤ 175 mm from the turning centre**, including the 100 mm tine and a carried box (tip at 171, box corner at 174.6 mm) | turns inside a 400 mm aisle with 25 mm clearance on each side |
+| Lift | NEMA17 pancake stepper + GT2 belt + MGN9 rail, 200 mm travel, tine underside 45…245 mm | only 2 heights are needed: workbench 45 mm and middle rack level 225 mm (GaR p. 10, 17, 25) |
+| Fork | single 40 × 3 mm aluminium tine, 100 mm exposed | fits the 55 × 10 mm tunnel under the box (official STL); 65 mm insert passes the box's centre of mass |
+| Camera | Camera Module 3 Wide on a **400 mm mast**, pitched 45° down | reads cards on the floor, sees cones in aisles 2 and 3 from one pose, looks *into* the open boxes for products |
+| Compute | Raspberry Pi 5 8 GB (vision, planning) + Pico 2 (real-time I/O, watchdog) | see "Why a Pico" |
+| Safety | **22 mm latching e-stop in series with motor and stepper power** | GR p. 10 §6.18: stops the moving mechanisms without software |
 
-| Choice | Reason |
-|---|---|
-| **Car-like 4-wheel vehicle**: one rear driving axle, servo-steered front axle (Ackermann) | Required by Future Engineers [PRIOR-SEASON GR] |
-| **Fork at the front**, one 40 × 3 mm aluminium tine, **95 mm exposed** ahead of the clamp | The official boxes stand on legs that leave a **55 × 10 mm tunnel** facing the aisle (see Step 1 §4.1). A single 40 mm tine gives ±7.5 mm lateral tolerance. At 3 mm thick it gives +7 mm of vertical clearance. |
-| **Stepper + belt lift on an MGN9 linear rail**, ~200 mm travel, tine underside **45 → 246 mm** | Covers the workbench (45 mm), rack level 1 (135 mm) and level 2 (225 mm), plus 10 mm to lift the box. A stepper gives **repeatable heights without an encoder** (0.025 mm/microstep at 1/8 step) and homes on a limit switch. |
-| Camera at the **top of the mast**, tilted 30° down | Sees over the fork and over a carried box. Sees the shelf lip, the box face, the cones and the dot cards. |
-| Battery low and slightly rear (x = 50–84 mm) | Counterweights a box carried on the fork |
-| Wheelbase **130 mm**, max steer 32° → min. turning radius **≈ 208 mm** | Short wheelbase so the robot can turn in the aisles |
+### Dimensions (from `cad/assembly.stl`, origin = turning centre)
+| | Value | Limit |
+|---|---|---|
+| Length × width × height | 342 × 236 × ≈415 mm | 500 × 500 × 500 (GR 5.6) |
+| Max radius from the turning centre (fork, box) | 175 mm | aisle half-width 200 mm |
+| Estimated mass | ≈ 1.4 kg | 6.0 kg (GR 5.8) |
+| Centre of mass | ≈ 18 mm behind the wheel axis | must stay between the wheels and the rear caster; the front anti-tip caster sits 3 mm above the ground and catches hard braking |
+| Ground clearance | 50 mm under the plate; motors 22 mm | flat mat |
+| Footprint vs. charging pad (≈127 × 155) | covers the whole pad | GaR p. 12: must cover as much as possible |
 
-**Fork reach (design iteration found in simulation).** The first layout (mast at x = 175 mm, 60 mm tine)
-left only ~40 mm between the fork tip and the front wheels/mast. The tine could not get under the
-box's centre (50 mm deep) without the body hitting the rack or the workbench. The mast was moved
-back between the front wheels (x = 150 mm) and the tine lengthened to 95 mm exposed. The robot now
-inserts **75 mm** (past the box's centre of mass) while its body stays ~20 mm off the face.
+### Fork geometry versus the rack (GaR p. 9, 11)
+* The robot stands on the aisle travel line. The box face is 210 mm from that line (rack front at
+  200 mm plus 10 mm), so the tine tip at 170 mm leaves **40 mm standoff**.
+* Insert **105 mm** (tip 65 mm under the box). The plate front then sits 25 mm and the fork carriage
+  19 mm from the rack front.
+* Pick: tine underside at 228.5 mm (3.5 mm above the shelf, inside the 10 mm tunnel), insert, lift
+  12 mm, back out 105 mm, then turn. Place is the same in reverse; the box-seated microswitch confirms.
 
-### Envelope (measured on `cad/assembly.stl`)
-**296 mm (L) × 190 mm (W) × 291 mm (H)**, inside the prior-season 300 × 200 × 300 mm limit
-(4 / 10 / 9 mm margin; the length is tight on purpose: see the fork note below). Estimated mass: printed parts ≈ 0.38 kg (PETG, 3 walls, 25 % infill) + electronics
-≈ 0.55 kg + motor/stepper/rail ≈ 0.33 kg + battery 0.18 kg ≈ **1.44 kg**. That is **close to the
-1.5 kg prior-season limit**. Weigh the parts as they are printed; if the robot is overweight, print
-the deck and mast at 15 % infill first.
+## 2. Parts list (total **$622**, budget $700)
 
-**Top shelf (~315 mm):** out of reach in the 300 mm envelope. Option if GR allows the robot to grow
-after the start: a printed telescopic 2nd stage (a second MGN7 rail riding on the first carriage,
-1:2 belt). Not part of the base design.
+`docs/bom.csv` is the source of truth; `python3 tools/bom_total.py` prints the totals by category.
+Prices are list prices as known in Dec 2026, gathered without access to the vendor sites.
+**Re-check every price before ordering.**
 
-## 2. Parts list (total **$591**, budget $700)
+| Category | Item | Qty | Unit $ | Link | Notes |
+|---|---|---|---|---|---|
+| Compute | Raspberry Pi 5 8GB | 1 | 95.00 | [link](https://www.raspberrypi.com/products/raspberry-pi-5/) | Main computer (vision + planning). List price after the 2025 memory price rise; check |
+| Compute | Raspberry Pi Active Cooler (Pi 5) | 1 | 5.00 | [link](https://www.raspberrypi.com/products/active-cooler/) | Required: sustained OpenCV load throttles without it |
+| Compute | Raspberry Pi microSD 64GB A2 (or SanDisk Extreme 64GB A2) | 1 | 12.00 | [link](https://www.raspberrypi.com/products/sd-cards/) | Raspberry Pi OS 64-bit |
+| Vision | Raspberry Pi Camera Module 3 Wide (120 deg) | 1 | 35.00 | [link](https://www.raspberrypi.com/products/camera-module-3/) | IMX708, 102 deg H FOV; on the mast top at 400 mm, 45 deg down: reads cards, sees cones down the aisles, looks into boxes from above |
+| Vision | Pi 5 camera cable 22-15 pin 500 mm | 1 | 4.00 | [link](https://www.raspberrypi.com/products/camera-cable/) | Camera at 400 mm on the mast top |
+| Real-time I/O | Raspberry Pi Pico 2 H (with headers) | 1 | 7.00 | [link](https://www.raspberrypi.com/products/raspberry-pi-pico-2/) | Encoder counting, PWM, stepper pulses, safety watchdog (see why in 04_robot_design.md) |
+| Drive | Pololu 47:1 25D Metal Gearmotor HP 12V with 48 CPR encoder (#4865) | 2 | 47.00 | [link](https://www.pololu.com/product/4865) | ~210 rpm -> 0.77 m/s free with 70 mm wheels; 2249 counts/wheel rev (0.098 mm/count). Left + right drive (differential) |
+| Drive | Pololu 25D metal gearmotor bracket pair | 1 | 8.00 | [link](https://www.pololu.com/product/2676) | Motors hang under the base plate, axis = turning axis |
+| Drive | Pololu DRV8874 single brushed DC motor driver carrier | 2 | 11.00 | [link](https://www.pololu.com/product/4035) | One per drive motor; PH/EN control, current sense to Pico ADC |
+| Drive | Pololu Wheel 70x8mm pair (black) | 1 | 9.00 | [link](https://www.pololu.com/category/267/pololu-wheels) | Left + right drive wheels |
+| Drive | Pololu ball caster with 3/4" metal ball (#955) | 2 | 5.00 | [link](https://www.pololu.com/product/955) | Rear support caster + front anti-tip caster (3 mm above ground), on printed spacers |
+| Drive | Pololu universal aluminium mounting hub 4 mm shaft pair (#1081) | 1 | 8.00 | [link](https://www.pololu.com/product/1081) | 25D gearmotors have a 4 mm D-shaft |
+| Lift | NEMA17 pancake stepper 17HS08-1004S (1.0 A) | 1 | 11.00 | [link](https://www.omc-stepperonline.com/nema-17-bipolar-1-8deg-13ncm-18-4oz-in-1a-3-5v-42x42x20mm-4-wires-17hs08-1004s) | Belt drive for fork carriage |
+| Lift | BIGTREETECH TMC2209 V1.3 stepper driver | 1 | 8.00 | [link](https://biqu.equipment/products/bigtreetech-tmc2209-stepper-motor-driver-for-3d-printer-board-vs-tmc2208) | Silent; 1/16 microstep; StallGuard optional |
+| Lift | MGN9 linear rail 250 mm with MGN9C carriage | 1 | 16.00 | [link](https://www.amazon.com/s?k=MGN9C+250mm+linear+rail) | Cut/print to 230 mm usable |
+| Lift | GT2 belt 6 mm (1 m) + 20T pulley 5 mm bore + idler | 1 | 9.00 | [link](https://www.amazon.com/s?k=GT2+20T+pulley+idler+belt+kit) | 0.025 mm per microstep (1/8) |
+| Lift | Aluminium flat bar 40 x 3 mm (1 m) | 1 | 9.00 | [link](https://www.amazon.com/s?k=aluminum+flat+bar+40mm+x+3mm) | Fork tine (70 mm piece); rest = spares |
+| Lift | Aluminium square tube 10 x 10 x 1 mm (1 m) | 1 | 7.00 | [link](https://www.amazon.com/s?k=10mm+aluminum+square+tube) | Camera post from the mast top (320 mm) to 400 mm |
+| Lift | Micro limit switches (pack) | 1 | 6.00 | [link](https://www.amazon.com/s?k=micro+limit+switch+lever) | Lift home + box-seated switch |
+| Sensors | Adafruit BNO085 9-DOF IMU (STEMMA QT) | 1 | 25.00 | [link](https://www.adafruit.com/product/4754) | On-chip sensor fusion -> stable yaw |
+| Sensors | Pololu VL53L1X ToF distance sensor carrier | 3 | 13.00 | [link](https://www.pololu.com/product/3415) | Front (workbench / wall distance), left + right at 135 mm height (station detection, wall and rack-front distance) |
+| Sensors | Adafruit INA219 current/voltage sensor | 1 | 10.00 | [link](https://www.adafruit.com/product/904) | Battery voltage/current logging and low-battery stop |
+| Power | 3S 11.1 V 2200 mAh LiPo (XT60) | 1 | 25.00 | [link](https://www.amazon.com/s?k=3S+2200mAh+lipo+xt60) | ~25 min run time at ~4 W avg Pi + motors |
+| Power | LiPo balance charger (e.g. ISDT/HTRC B6-class) + LiPo safety bag | 1 | 40.00 | [link](https://www.amazon.com/s?k=lipo+balance+charger+b6) | Skip if the team already owns one |
+| Power | Pololu 5 V 5.5 A step-down regulator D36V50F5 | 1 | 25.00 | [link](https://www.pololu.com/product/4091) | Pi 5 needs 5 V/5 A under load (camera + USB + CPU) |
+| Power | Rocker switch 10 A + 5 A inline blade fuse + XT60 pigtails | 1 | 10.00 | [link](https://www.amazon.com/s?k=xt60+pigtail+inline+fuse) | The ONE main power switch (GR 6.10) |
+| Power | 22 mm latching emergency-stop mushroom switch, NC, 10 A | 1 | 9.00 | [link](https://www.amazon.com/s?k=22mm+emergency+stop+switch+latching+NC) | GR 6.18: cuts motor + stepper power in hardware (no software involved); Pi keeps logging |
+| UI | 16 mm momentary push button with LED (start) | 1 | 4.00 | [link](https://www.adafruit.com/product/1439) | Start button |
+| UI | Piezo buzzer 3.3 V | 1 | 2.00 | [link](https://www.adafruit.com/product/1536) | Audible status |
+| Build | PETG filament 1 kg | 1 | 20.00 | [link](https://www.amazon.com/s?k=petg+filament+1kg) | All printed parts ~ 0.45 kg incl. failed prints |
+| Build | M2/M2.5/M3 screw, nut, brass standoff kit | 1 | 16.00 | [link](https://www.amazon.com/s?k=m2+m2.5+m3+standoff+kit) |  |
+| Build | Silicone wire 18/24 AWG, JST-XH/Dupont kit, heat shrink | 1 | 18.00 | [link](https://www.amazon.com/s?k=jst+xh+connector+kit) |  |
+| Build | Velcro battery strap 20 mm | 1 | 4.00 | [link](https://www.amazon.com/s?k=lipo+battery+strap) |  |
 
-The full list with links is in **[`bom.csv`](bom.csv)**. `python3 tools/bom_total.py` prints:
-
-| Category | Cost |
-|---|---|
-| Compute (Pi 5 8 GB, Active Cooler, 64 GB microSD) | $112 |
-| Vision (Camera Module 3 Wide, Pi 5 camera cable) | $38 |
-| Real-time I/O (Raspberry Pi Pico 2) | $7 |
-| Drive (Pololu 25D 20.4:1 encoder gearmotor, DRV8874, wheels, hubs, axle, bearings) | $104 |
-| Steering (metal-gear servo, ball links) | $20 |
-| Lift (NEMA17 pancake, TMC2209, MGN9 rail, GT2 belt, Al flat bar, limit switches) | $59 |
-| Sensors (BNO085 IMU, 3 × VL53L1X, INA219) | $74 |
-| Power (3S 2200 mAh LiPo, charger + bag, 5 V/5.5 A and 6 V regulators, switch, fuse) | $113 |
-| UI (start button, buzzer) | $6 |
-| Build (PETG, screws/standoffs, wire/connectors, strap) | $58 |
-| **Total** | **$591** (margin **$109** for shipping, tax, a spare servo and a spare camera) |
-
-Prices are typical US list prices from 2025–26, taken from memory: the build session could not
-reach the vendor sites. **Re-check each price before ordering.**
+**Removed versus v2:** the steering servo, tie rods, 6 V regulator and rear axle with bearings.
+**Added:** a second gearmotor and driver, 2 ball casters, the e-stop and the camera post.
 
 ### Why a microcontroller (Pico 2) next to the Pi 5?
-1. **Encoder counting.** The 25D encoder gives 48 × 20.4 ≈ **979 counts per wheel revolution**:
-   ~8 kHz at full speed. A Python process on Linux misses edges whenever the scheduler or the GC
-   pauses it. The Pico's **PIO** counts quadrature in hardware with zero CPU.
-2. **Step pulses for the lift**: up to 16 kHz with even spacing, again from PIO.
-3. **Deterministic 1 kHz control loop** for the wheel-speed PID, independent of vision frame time
-   (20–40 ms).
-4. **Safety watchdog.** If the Pi doesn't send a command for **250 ms** (Python crash, kernel hang,
-   SD-card stall), the Pico stops the drive motor and centres the steering by itself.
-5. **Electrical isolation.** Motor noise and back-EMF stay on the Pico/driver side.
-   The Pi 5 never touches a power transistor.
+1. **Two encoders, 2249 counts per wheel revolution each.** At 0.75 m/s that is about 7.7 kHz per
+   wheel, or 15 kHz of edges. A Python process on Linux loses edges whenever the scheduler or the
+   garbage collector pauses it. The Pico handles them in hard IRQs with nothing else competing.
+2. **Wheel-speed PI at 200 Hz for both wheels**, independent of the vision frame time (25–40 ms).
+   A differential drive steers by the *difference* of the two wheel speeds, so jitter in that loop
+   becomes heading error directly.
+3. **Step pulses for the lift** from a PIO state machine: exact counts, evenly spaced.
+4. **Safety watchdog.** If the Pi sends no command for **250 ms** (Python crash, SD stall), the Pico
+   stops both wheels and the lift. A hardware WDT resets the Pico itself if its loop hangs.
+5. **Electrical separation.** Motor noise stays on the driver side, and the Pi never switches a
+   power transistor.
 
-A motor HAT would solve only the PWM part (not counting, not the watchdog) and costs more. The Pico 2
-costs $7.
+A motor HAT covers only the PWM; it does not count encoders or provide a watchdog, and it costs
+more. The Pico 2 costs $7.
 
-### Why these regulators?
-The Pi 5 needs **5 V at up to 5 A** to power full USB current, the camera and a loaded CPU. The Pololu
-D36V50F5 gives 5.5 A continuous from the 3S pack. Because the Pi is fed through the **GPIO 5 V
-pins** (not USB-C PD), you must tell the firmware a 5 A supply is present (see
-`05_pi_setup.md`). The servo gets its own 6 V regulator, so a servo stall can never brown out
-the Pi.
+### Power
+The Pi 5 needs **5 V at up to 5 A** for its USB current budget, the camera and a loaded CPU. The
+Pololu D36V50F5 delivers 5.5 A continuously from the 3S pack. Because the Pi is fed through the
+**GPIO 5 V pins**, it must be told that a 5 A supply is present (`05_pi_setup.md`).
+The **e-stop opens the motor supply (VMOT)** for both DRV8874s and the TMC2209 while the Pi keeps
+running, so the run log survives. The Pico senses VMOT on GP28 and resets its integrators.
 
 ## 3. Wiring diagram (text)
 
 ```
                  3S LiPo 11.1 V (XT60)
                         |
-                 [5 A blade fuse]
+                 [7.5 A blade fuse]
                         |
-                 [MAIN SWITCH] ------------------------------------------+
-                        |  VBAT (9.6–12.6 V)                              |
-        +---------------+-----------------+----------------+              |
-        |               |                 |                |              |
-  [D36V50F5 5V]   [D36V28F6 6V]     [DRV8874 VM]     [TMC2209 VM]   [INA219 Vin+ / Vin- in series
-        |               |                 |                |          with the battery + line]
-   5V_PI rail       6V_SERVO rail     drive motor      lift stepper
-        |               |
-   Pi 5 pins 2+4    servo red wire
-   (+ Pico VSYS     (servo GND to common GND)
-    via Schottky)
-   GND: Pi pins 6,9,14,20,25,30,34,39 – all grounds joined at one star point on the base plate
+                 [MAIN SWITCH]  (the one power switch, GR 6.10)
+                        |  VBAT 9.6–12.6 V
+          +-------------+-------------------------------+
+          |                                             |
+   [INA219 shunt, high side]                       [E-STOP, NC, 10 A, latching]
+          |                                             |  VMOT (dead when pressed)
+   [D36V50F5 5 V / 5.5 A]                 +-------------+-------------+-----------------+
+          |                               |             |             |                 |
+   5V rail: Pi 5 pins 2+4,          [DRV8874 L VM]  [DRV8874 R VM]  [TMC2209 VM]   47k/10k divider
+   Pico VSYS (via Schottky),         left motor     right motor     lift stepper    -> Pico GP28 (ADC2)
+   encoders, ToF via 3V3
+   GND: one star point on the base plate (battery -, regulators, drivers, Pi, Pico)
 ```
 
 ### 3.1 Raspberry Pi 5 GPIO (40-pin header)
@@ -103,7 +135,7 @@ the Pi.
 |---|---|---|---|
 | 2, 4 | 5 V | Power **in** | 5 V/5.5 A regulator output (short, 18 AWG) |
 | 6, 9 | GND | Ground | Star ground |
-| 1 | 3V3 | Logic supply | INA219 VCC, BNO085 VIN, VL53L1X VIN ×3 |
+| 1 | 3V3 | Logic supply | INA219, BNO085, VL53L1X ×3 |
 | 3 | GPIO2 (SDA1) | I²C-1 SDA | BNO085 (0x4A), INA219 (0x40), VL53L1X ×3 (0x29 → re-addressed 0x30/0x31/0x32) |
 | 5 | GPIO3 (SCL1) | I²C-1 SCL | same bus (400 kHz) |
 | 8 | GPIO14 (TXD0) | UART0 TX → | Pico **GP1 (UART0 RX)** |
@@ -114,65 +146,66 @@ the Pi.
 | 18 | GPIO24 | BNO085 INT | |
 | 22 | GPIO25 | BNO085 RST | |
 | 29 | GPIO5 | **Start button** (to GND, internal pull-up) | 16 mm button |
-| 31 | GPIO6 | Start-button LED (via 220 Ω) | "ready" indicator |
-| 33 | GPIO13 | Buzzer (via NPN or direct for 3.3 V piezo) | |
-| 37 | GPIO26 | Pico **RUN** (reset), open-drain | lets the Pi reset the Pico |
-| 36 | GPIO16 | Spare: "stop/abort" button (optional) | |
-| CAM/DISP 0 | – | Camera Module 3 Wide (22-pin, 300 mm cable) | |
+| 31 | GPIO6 | Start-button LED (via 220 Ω) | "ready" blink |
+| 33 | GPIO13 | Buzzer | |
+| 37 | GPIO26 | Pico **RUN** (reset), open drain | the Pi can reset the Pico |
+| 36 | GPIO16 | Spare | |
+| CAM/DISP 0 | – | Camera Module 3 Wide (22-pin, 500 mm cable) | |
 
-`/boot/firmware/config.txt` additions: `dtparam=i2c_arm=on,i2c_arm_baudrate=400000`,
-`dtparam=uart0=on` (UART0 on GPIO14/15 = `/dev/ttyAMA0`), `usb_max_current_enable=1`.
+`/boot/firmware/config.txt`: `dtparam=i2c_arm=on,i2c_arm_baudrate=400000`, `dtparam=uart0=on`
+(`/dev/ttyAMA0`), `usb_max_current_enable=1`.
 
 ### 3.2 Raspberry Pi Pico 2 pins
 
 | Pico pin | Function | Connected to |
 |---|---|---|
 | GP0 / GP1 | UART0 TX / RX, 921 600 baud | Pi GPIO15 / GPIO14 |
-| GP2 | PWM 20 kHz → DRV8874 **EN** | |
-| GP3 | DRV8874 **PH** (direction) | |
-| GP4 | DRV8874 **nSLEEP** (high = enabled) | |
-| GP5 | DRV8874 **nFAULT** (input, pull-up) | |
-| GP26 / ADC0 | DRV8874 **IPROPI** (current sense, 2.49 kΩ to GND on the carrier) | |
-| GP6 / GP7 | Encoder A / B (PIO quadrature) | through 10 k / 20 k dividers (encoder powered at 5 V) |
-| GP8 | Steering servo signal, 50 Hz, 1000–2000 µs | servo powered from the 6 V rail |
-| GP10 | TMC2209 **STEP** (PIO) | |
-| GP11 | TMC2209 **DIR** | |
-| GP12 | TMC2209 **EN** (low = enabled) | MS1/MS2 to GND → 1/8 step (TMC2209 default stand-alone) |
-| GP14 | Lift **home** limit switch (to GND, pull-up) | bottom of mast |
-| GP15 | **Box-seated** switch on the fork carriage (to GND, pull-up) | |
-| GP25 | On-board LED (heartbeat) | |
-| VSYS | 5 V from the 5 V rail via a Schottky diode (so USB debugging is safe) | |
-| GND | Common ground | |
+| GP2 / GP3 | **left** DRV8874 EN (PWM 20 kHz) / PH | |
+| GP13 / GP16 | **right** DRV8874 EN (PWM 20 kHz) / PH | |
+| GP4 | nSLEEP of both drivers (high = enabled) | |
+| GP5 | nFAULT of both drivers (open drain, wired-OR, pull-up) | |
+| GP6 / GP7 | **left** encoder A / B | encoders powered at 3.3 V (Pololu 25D encoders run from 3.5–20 V; with 5 V supply add 10k/20k dividers) |
+| GP8 / GP9 | **right** encoder A / B | as above |
+| GP10 / GP11 / GP12 | TMC2209 STEP (PIO) / DIR / EN (low = on) | MS1/MS2 → 1/8 step |
+| GP14 | lift **home** switch (to GND) | bottom of the mast |
+| GP15 | **box-seated** switch on the carriage (to GND) | |
+| GP26 / GP27 | left / right IPROPI (motor current) | |
+| GP28 | VMOT sense (47 k / 10 k divider) | e-stop state |
+| GP25 | on-board LED (heartbeat) | |
+| VSYS | 5 V via a Schottky diode | |
 
 ### 3.3 Power budget
 
 | Load | Typ. | Peak |
 |---|---|---|
 | Pi 5 + camera + cooler (vision loop) | 6 W | 12 W |
-| Drive motor (LP 12 V) | 3 W | 13 W (stall) |
-| Servo (6 V) | 1 W | 15 W (stall) |
-| Lift stepper (1 A/phase, 12 V chopper) | 4 W | 8 W |
-| **Total** | **~14 W** | ~45 W |
+| 2 × drive motors (25D HP 12 V) | 4 W | 2 × 13 W (stall, limited by DRV8874) |
+| Lift stepper (1 A/phase chopper) | 4 W | 8 W |
+| **Total** | **≈ 14 W** | ≈ 46 W |
 
-2200 mAh × 11.1 V ≈ 24 Wh → **≈ 1.5 h** of typical operation, far more than practice needs.
-The software stops at 10.2 V, read from the INA219.
+2200 mAh × 11.1 V ≈ 24 Wh, which is **about 1.5 h** of typical operation. The software warns below
+10.2 V (INA219).
 
-## 4. Printed parts (`cad/stl/`)
+## 4. Printed parts (`cad/stl/`, from `cad/forklift.scad`)
 
 | File | Qty | Material / settings | Notes |
 |---|---|---|---|
-| base_plate.stl | 1 | PETG, 4 walls, 30 % gyroid | 205 × 120 × 4 mm. Fits a 220 mm bed. |
-| upper_deck.stl | 1 | PETG, 3 walls, 20 % | x = 40–144 mm; Pi 5 (58 × 49 M2.5), start button, switch, BNO085 |
-| mast_column.stl | 1 | PETG, 4 walls, 40 %; print lying flat | Rail screws M3 every 20 mm; NEMA17 pancake at the foot |
-| fork_carriage.stl | 1 | PETG, 100 % | Bolts to the MGN9C carriage; clamps the tine with 2 × M3 |
-| camera_mount.stl | 1 | PETG | 30° down-tilt; Camera Module 3 M2 holes 21 × 12.5 |
-| rear_bearing_block.stl | 2 | PETG, 100 % | 626ZZ bearing for the 6 mm rear axle |
-| front_axle_beam.stl | 1 | PETG, 100 % | King-pin M3 bolts at ±66 mm |
-| knuckle_left/right.stl | 1 + 1 | PETG, 100 % | Ackermann arm angle calculated from wheelbase/track |
-| wheel_front.stl | 2 | PETG | 2 × 625ZZ per wheel, O-ring/silicone band tyre |
-| servo_horn_link.stl | 1 | PETG | Centre link to the tie rods |
+| base_plate.stl | 1 | PETG, 4 walls, 30 % gyroid | 228 × 236 mm. **Needs a 235 mm bed**, or split it at x = −40 with the dovetail option (next steps) |
+| upper_deck.stl | 1 | PETG, 3 walls | Pi 5, start button, main switch, **e-stop at the top centre**, BNO085 near the turning centre |
+| mast_column.stl | 1 | PETG, 4 walls, 40 %; print lying flat | MGN9 rail (M3, 20 mm pitch), pancake stepper at the foot, socket for the camera post |
+| fork_carriage.stl | 1 | PETG, 100 % | MGN9C block, tine clamp, box-seated microswitch pocket |
+| camera_mount.stl | 1 | PETG | 45° down-tilt, sits on the 10 × 10 mm aluminium post |
+| caster_spacer_rear / _front.stl | 1 + 1 | PETG, 100 % | the front spacer is 3 mm shorter (anti-tip) |
+| side_tof_tower.stl | 2 | PETG | puts the side ToF at 135 mm, the height of the level-1 board fronts |
 | tof_bracket.stl | 3 | PETG | VL53L1X carriers |
 
-The rear spur gears (m = 1, 20 T : 20 T, 6 mm wide) are not modelled. Print them from any
-parametric gear library (e.g., the `gears` library for OpenSCAD), or buy a 20 T m1 brass pair.
-That is listed as a next step.
+## 5. Sensors and what each is for
+| Sensor | Used for |
+|---|---|
+| Camera (400 mm, 45° down) | dot cards (high-res still), cones, box face alignment (lateral and range), product shape from above, occupancy of rack units |
+| BNO085 game rotation vector | heading (gyro + accelerometer fusion, no magnetometer, so steel in the venue does not disturb it) |
+| 2 × wheel encoders | distance and heading rate (odometry) |
+| VL53L1X left / right (135 mm high) | **start station detection** (wall at ≈331 mm on one side only); aisle centring against rack board fronts; wall distance |
+| VL53L1X front (fork level) | distance to the workbench and walls |
+| INA219 | battery voltage and current (logged) |
+| Box-seated microswitch | confirms the box is on the tine after a pick or released after a place |
