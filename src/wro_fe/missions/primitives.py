@@ -1,5 +1,6 @@
-"""Reusable building blocks shared by all missions: navigation with cone re-planning, slot
-approach with visual alignment, fork pick and place."""
+"""Reusable building blocks shared by both missions: start-station detection, navigation with
+cone checks, re-localisation (walls, racks, workbench, boxes), slot approach with visual servo,
+fork pick and place."""
 from __future__ import annotations
 
 import math
@@ -8,12 +9,20 @@ from ..control.motion import Abort
 from ..geometry import Pose, SlotTarget, wrap_deg
 from .context import MissionContext
 
-
-INSERT_DEPTH = 75.0   # mm of tine under the box (box 100 deep, centre at 50); body stays 20 mm off the face
+INSERT = 95.0        # tine tip goes this far past the box's near face (box is 100 deep): the tip
+                     # stops 5 mm short of the far face, the clamp 5 mm short of the near face, and
+                     # the carried box's corner stays at 179.5 mm radius (turns in 400 mm aisles)
+TOF_SIDE_Y = 118.0   # side ToF lateral offset from the centre line
+TOF_SIDE_X = -20.0
+TOF_FRONT_X = 52.0
 
 
 class LiftError(Abort):
     pass
+
+
+def _p(p: Pose) -> list:
+    return [round(p.x), round(p.y), round(p.th, 1)]
 
 
 # ---------------------------------------------------------------------------- lift
@@ -27,63 +36,174 @@ def lift_wait(ctx: MissionContext, carriage_mm: float, timeout_s: float = 6.0) -
         ctx.motion.tick(0, 0)
 
 
-def carriage_for(ctx: MissionContext, tine_underside_mm: float) -> float:
-    """Tine underside height above the mat -> carriage position; raises if out of travel."""
+def set_tine(ctx: MissionContext, underside_mm: float) -> None:
+    """Move the tine so its underside is `underside_mm` above the mat."""
     lift = ctx.cfg.robot["lift"]
-    c = tine_underside_mm - lift["tine_offset"]
+    c = underside_mm - lift["tine_offset"]
     if not (0.0 <= c <= lift["travel"]):
-        raise LiftError(f"height {tine_underside_mm:.0f} mm is outside the lift range")
-    return c
+        raise LiftError(f"height {underside_mm:.0f} mm is outside the lift range")
+    lift_wait(ctx, c)
 
 
-def reachable(ctx: MissionContext, slot: SlotTarget) -> bool:
-    lift = ctx.cfg.robot["lift"]
-    try:
-        carriage_for(ctx, slot.support_mm + lift["insert_gap"] + lift["lift_clearance"])
-        carriage_for(ctx, slot.support_mm + lift["insert_gap"])
-        return True
-    except LiftError:
-        return False
+def home_lift(ctx: MissionContext) -> None:
+    ctx.io.lift_home()
+    t_end = ctx.io.now() + 8.0
+    ctx.motion.tick(0, 0)
+    while not ctx.motion.tel.lift_homed:
+        if ctx.io.now() > t_end:
+            raise Abort("lift homing failed - check the limit switch")
+        ctx.motion.tick(0, 0)
+    ctx.event("lift_homed")
+
+
+# ---------------------------------------------------------------------------- start station
+def _tof(ctx, which: str, n: int = 5) -> float | None:
+    """Median of n ToF readings (None if most readings have no target)."""
+    vals = []
+    for _ in range(n):
+        v = ctx.io.tof_mm(which)
+        if v is not None:
+            vals.append(v)
+        ctx.motion.tick(0, 0)
+    if len(vals) < (n + 1) // 2:
+        return None
+    return sorted(vals)[len(vals) // 2]
+
+
+def detect_station(ctx: MissionContext) -> str:
+    """The robot is placed with its rear bumper on the side wall, facing into the field.
+    At station A (heading 0) its LEFT ToF sees the workbench wall at ~331 mm; at C (heading 180)
+    the RIGHT one does. Nothing is entered by the team (GR 6.14)."""
+    f = ctx.cfg.field
+    dl, dr = _tof(ctx, "left"), _tof(ctx, "right")
+    near = 600.0
+    if dl is not None and dl < near and (dr is None or dr > dl + 300):
+        st, d = "A", dl
+    elif dr is not None and dr < near and (dl is None or dl > dr + 300):
+        st, d = "C", dr
+    else:
+        st, d = "A", None          # undecidable: assume A (logged); the side wall check below helps
+        ctx.event("station_uncertain", left=dl, right=dr)
+    x, y, th = f["stations"][st]["start"]
+    if d is not None:
+        y = f["mat"]["y_size"] - d - TOF_SIDE_Y          # wall-to-centre distance
+    ctx.motion.odom.correct(x=x, y=y, th=th, imu_yaw=ctx.io.yaw_deg())
+    ctx.station = st
+    ctx.event("station", station=st, left=dl, right=dr, pose=_p(ctx.motion.pose))
+    return st
+
+
+# ---------------------------------------------------------------------------- re-localisation
+def relocalise_sides(ctx: MissionContext) -> None:
+    """Facing along +-y (aisles, lane, workbench): the side ToF see vertical surfaces at known x
+    (walls, rack fronts at 135 mm). Correct x from each side whose reading matches a surface
+    within 40 mm of where we think it is; average both sides when both are valid."""
+    f = ctx.cfg.field
+    p = ctx.motion.pose
+    if min(abs(wrap_deg(p.th - 90)), abs(wrap_deg(p.th + 90))) > 6:
+        return
+    surfaces = [0.0, float(f["mat"]["x_size"])]
+    sy = p.y + TOF_SIDE_X * math.sin(math.radians(p.th))
+    if f["rack_y"][0] + 30 < sy < f["rack_y"][1] - 30:
+        d = f["objects"]["rack"]["depth"] / 2
+        for r in f["rows"].values():
+            surfaces += [r["x"] - d, r["x"] + d]
+    est = []
+    for side in ("left", "right"):
+        dist = _tof(ctx, side, 3)
+        if dist is None:
+            continue
+        # direction of this sensor along x: facing +y, "left" points to -x; facing -y, to +x
+        facing_plus_y = abs(wrap_deg(p.th - 90)) < 90
+        sgn = -1 if (side == "left") == facing_plus_y else 1
+        hit_x_pred = p.x + sgn * (TOF_SIDE_Y + dist)
+        s = min(surfaces, key=lambda q: abs(q - hit_x_pred))
+        if abs(s - hit_x_pred) < 40:
+            est.append(s - sgn * (TOF_SIDE_Y + dist))
+    if est:
+        x = sum(est) / len(est)
+        ctx.event("reloc_x", old=round(p.x), new=round(x), n=len(est))
+        ctx.motion.odom.correct(x=x)
+
+
+def relocalise_front_wb(ctx: MissionContext) -> float | None:
+    """Facing +y in front of the workbench: front ToF -> y. Returns the measured distance."""
+    f = ctx.cfg.field
+    p = ctx.motion.pose
+    wb = f["workbench"]
+    if abs(wrap_deg(p.th - 90)) > 6 or abs(p.x - wb["x"]) > wb["length"] / 2 - 20:
+        return None
+    d = _tof(ctx, "front", 5)
+    if d is None or d > 600:
+        return None
+    y = wb["y_front"] - d - TOF_FRONT_X
+    ctx.event("reloc_y_wb", old=round(p.y), new=round(y))
+    ctx.motion.odom.correct(y=y)
+    return d
 
 
 # ---------------------------------------------------------------------------- navigation
-def navigate(ctx: MissionContext, goal: str, speed: float | None = None, max_replans: int = 4) -> None:
-    """Drive along the field graph to node `goal`, re-planning when a cone blocks an edge."""
-    speed = speed or ctx.cfg.robot["drive"]["cruise_speed"]
+def navigate(ctx: MissionContext, goal: str, max_replans: int = 3) -> None:
+    """Drive along the field graph to node `goal`. Before every edge into an aisle the camera
+    checks for cones on it; a cone blocks the edge and the route is re-planned."""
+    drive = ctx.cfg.robot["drive"]
     for _ in range(max_replans + 1):
         start = ctx.graph.nearest(ctx.motion.pose)
         path = ctx.graph.path(start, goal)
         if path is None:
-            raise Abort(f"no path {start}->{goal} (blocked: {len(ctx.graph.blocked)})")
+            raise Abort(f"no path {start}->{goal}")
         ctx.event("path", nodes=path)
-        blocked = _drive_path(ctx, path, speed)
-        if not blocked:
+        nodes = ctx.graph.nodes
+        if ctx.motion.pose.dist(nodes[start]) > 20:
+            ctx.motion.go_to(nodes[start], drive["aisle_speed"])
+        blocked_edge = None
+        for a, b, final in _merged_legs(ctx, path):
+            pb = nodes[b]
+            in_aisle = b.startswith("A") or a.startswith("A")
+            if b.startswith("A") and a.startswith("C"):
+                ctx.motion.turn_to(ctx.motion.pose.bearing_to(pb), tol_deg=2)
+                if _cone_on_segment(ctx, nodes[a], pb):
+                    blocked_edge = (a, b)
+                    break
+            speed = drive["aisle_speed"] if in_aisle or b[0] in "WP" else drive["cruise_speed"]
+            ctx.motion.go_to(pb, speed, stop_at_end=final)
+            if in_aisle and final:
+                relocalise_sides(ctx)
+        if blocked_edge is None:
             return
-        ctx.graph.block(*blocked)
-        ctx.event("cone_block", edge=list(blocked))
+        ctx.graph.block(*blocked_edge)
+        ctx.event("cone_block", edge=list(blocked_edge))
     raise Abort("too many re-plans")
 
 
-def _drive_path(ctx: MissionContext, path: list[str], speed: float):
+def _merged_legs(ctx, path: list[str]):
+    """Turn a node path into driving legs: consecutive collinear edges (heading change < 4 deg)
+    are merged so the robot does not stop at every lane node. Edges entering an aisle are kept
+    separate (the cone check happens at the aisle mouth). Yields (from, to, stop_at_end)."""
     nodes = ctx.graph.nodes
-    for a, b in zip(path, path[1:]):
-        pa, pb = nodes[a], nodes[b]
-        hit = {"flag": False}
+    legs = []
+    i = 0
+    while i < len(path) - 1:
+        a, j = path[i], i + 1
+        while j < len(path) - 1:
+            h1 = nodes[path[j - 1]].bearing_to(nodes[path[j]])
+            h2 = nodes[path[j]].bearing_to(nodes[path[j + 1]])
+            if abs(wrap_deg(h2 - h1)) > 4 or (path[j].startswith("C") and path[j + 1].startswith("A")):
+                break
+            j += 1
+        legs.append((a, path[j]))
+        i = j
+    for k, (a, b) in enumerate(legs):
+        nxt = legs[k + 1] if k + 1 < len(legs) else None
+        final = nxt is None or abs(wrap_deg(nodes[nxt[0]].bearing_to(nodes[nxt[1]]) - nodes[a].bearing_to(nodes[b]))) > 20
+        yield a, b, final
 
-        def check(pose: Pose, pa=pa, pb=pb):
-            for cx, cy in ctx.perception.cones_world(pose):
-                if _near_segment(cx, cy, pose, pb, 140) and pose.dist(Pose(cx, cy)) < 700:
-                    hit["flag"] = True
-                    return False
+
+def _cone_on_segment(ctx, a: Pose, b: Pose) -> bool:
+    for cx, cy in ctx.perception.cones_world(ctx.motion.pose):
+        if _near_segment(cx, cy, a, b, 150):
             return True
-
-        ctx.motion.go_to(Pose(pb.x, pb.y), speed, check=check)
-        if hit["flag"]:
-            ctx.motion.halt()
-            # back up to the last node so the re-planned path starts from a known place
-            ctx.motion.go_to(Pose(pa.x, pa.y), -abs(ctx.cfg.robot["drive"]["reverse_speed"]))
-            return (a, b)
-    return None
+    return False
 
 
 def _near_segment(px, py, a: Pose, b: Pose, r: float) -> bool:
@@ -95,149 +215,136 @@ def _near_segment(px, py, a: Pose, b: Pose, r: float) -> bool:
 
 # ---------------------------------------------------------------------------- slot approach
 def approach_slot(ctx: MissionContext, slot: SlotTarget, see_box: bool) -> None:
-    """Bring the robot square to `slot` with the fork tip `standoff` mm from the face.
-
-    1. graph-navigate to the aisle end nearest the slot (or the workbench node)
-    2. drive along the aisle to the slot's line and k-turn to face it
-    3. correct lateral error with reverse S-shuffles, using the box seen by the camera if
-       `see_box`, otherwise odometry only (placing: the carried box hides the target)
-    """
+    """Bring the robot square to `slot` with the fork tip `standoff` mm in front of the face.
+    1. graph-navigate to the slot's node (aisle travel line or workbench alignment point)
+    2. turn on the spot to face the slot; re-localise (front ToF at the workbench)
+    3. correct lateral error with turn-drive-turn and forward error by driving, using the box
+       seen by the camera if `see_box` (picking), else odometry/ToF only (placing)"""
     g = ctx.cfg.robot["geometry"]
-    standoff = ctx.cfg.field["standoff"]
-    entry = slot.aisle if slot.aisle == "WB" else ctx.graph.aisle_entry(slot.aisle, slot.face_y)
-    navigate(ctx, entry)
-    target = slot.align_pose(standoff, g["fork_tip_from_rear_axle"])
-    e = ctx.graph.nodes[entry]
-    # Start the multi-point turn at a point chosen so that the turn ENDS at the align pose:
-    # predict the turn's displacement with the kinematic model and subtract it.
-    travel_th = e.bearing_to(target) if e.dist(target) > 1 else e.th
-    if slot.aisle != "WB":
-        travel_th = 90.0 if target.y >= e.y else -90.0
-    else:
-        travel_th = 0.0 if target.x >= e.x else 180.0
-    probe = Pose(target.x, target.y, travel_th)
-    end = ctx.motion.predict_k_turn(probe, slot.approach_heading, first="reverse")
-    line_pt = Pose(target.x - (end.x - probe.x), target.y - (end.y - probe.y))
-    ctx.motion.go_to(line_pt, ctx.cfg.robot["drive"]["approach_speed"] * 2)
-    ctx.motion.k_turn(slot.approach_heading, first="reverse")
-    ctx.event("at_slot_line", slot=slot.name, pose=_p(ctx.motion.pose))
-    for it in range(6):
-        lat, fwd_err = _slot_error(ctx, slot, target, see_box)
-        ctx.event("align", it=it, lateral=round(lat, 1), forward=round(fwd_err, 1))
-        if abs(lat) <= 6 and abs(fwd_err) <= 20:
+    standoff = _standoff(ctx, slot)
+    navigate(ctx, slot.node)
+    ctx.motion.turn_to(slot.approach_heading, tol_deg=1.0)
+    target = slot.align_pose(standoff, g["tine_x1"])
+    ctx.event("at_slot", slot=slot.name, pose=_p(ctx.motion.pose))
+    # camera-guided picks need +-12.5 mm in the box tunnel: aim for 3 mm. Placing uses ToF and
+    # odometry (noise ~4 mm); the targets there allow >= +-10 mm, so 8 mm avoids dithering.
+    lat_tol = 3.0 if see_box else 8.0
+    # forward: the pick depth sets where the box sits on the tine, and the workbench only allows
+    # +-10 mm across its depth -> 4 mm (camera range / front ToF); rack placing allows 8 mm
+    fwd_tol = 8.0 if (not see_box and slot.node.startswith("A")) else 4.0
+    for it in range(5):
+        # square up FIRST, then measure: the last measurement is taken in the final heading, so
+        # no rotation happens between the last check and the insertion
+        ctx.motion.turn_to(slot.approach_heading, tol_deg=0.5)
+        lat, fwd = _slot_error(ctx, slot, target, see_box)
+        ctx.event("align", it=it, lateral=round(lat, 1), forward=round(fwd, 1))
+        if abs(lat) <= lat_tol and abs(fwd) <= fwd_tol:
             break
-        if abs(fwd_err) > 20:
-            ctx.motion.drive_distance(abs(fwd_err) - 4, math.copysign(70, fwd_err))
-        elif abs(lat) <= 22:
-            _shuffle(ctx, lat, slot.approach_heading)
-        else:
-            _sidestep(ctx, lat, slot.approach_heading)
-    ctx.motion.k_turn(slot.approach_heading, tol_deg=2.5, leg_mm=60, speed=120)
+        if abs(lat) > lat_tol:
+            ctx.motion.shift_sideways(lat)
+        if abs(fwd) > fwd_tol:
+            ctx.motion.drive_distance(abs(fwd), math.copysign(70, fwd))
+
+
+def _standoff(ctx, slot: SlotTarget) -> float:
+    f = ctx.cfg.field
+    return f["wb_align_gap"] + 10 if slot.node[0] in "WP" else f["rack_standoff"]
 
 
 def _slot_error(ctx, slot: SlotTarget, target: Pose, see_box: bool) -> tuple[float, float]:
-    """(lateral error, forward error) in mm, robot frame: + lateral = slot is to the left."""
+    """(lateral, forward) error in mm, robot frame: + lateral = slot is to the left,
+    + forward = drive forward this much to reach the standoff."""
+    g = ctx.cfg.robot["geometry"]
+    if slot.node[0] in "WP":
+        relocalise_front_wb(ctx)
+        relocalise_sides(ctx)
     p = ctx.motion.pose
     lx, ly = p.to_local(target.x, target.y)
     if see_box:
-        obs = None
-        for _ in range(3):
-            obs = ctx.perception.box_obs(slot.support_mm, slot.approach_heading) or obs
+        # where the box face should be if our pose were right (camera -> face, along the axis)
+        expect = lx + g["tine_x1"] - g["camera_x"] + _standoff(ctx, slot)
+        obs_list = []
+        for _ in range(4):
+            o = ctx.perception.box_obs(p, slot.support_mm, slot.approach_heading)
+            # gate: only the box at the expected distance (a box in the NEXT row can be visible
+            # behind an empty unit and must never be used for re-localisation)
+            if o is not None and abs(o.range_mm - expect) < 90 and abs(o.lateral_mm) < 70:
+                obs_list.append(o)
             ctx.motion.tick(0, 0)
+        obs = None
+        if len(obs_list) >= 2:
+            n = len(obs_list)
+            obs = type(obs_list[0])(sum(o.lateral_mm for o in obs_list) / n,
+                                    sum(o.range_mm for o in obs_list) / n, 0, (0, 0, 0, 0),
+                                    sum(o.face_tilt_deg for o in obs_list) / n)
         if obs is not None:
-            g = ctx.cfg.robot["geometry"]
-            standoff = ctx.cfg.field["standoff"]
-            cam_to_tip = g["fork_tip_from_rear_axle"] - g["camera_x_from_rear_axle"]
-            fwd = obs.range_mm - cam_to_tip - standoff
-            # re-localise the robot from the box (the box position is known from the field model):
-            # heading from the face tilt (only if plausible), then x/y from range + lateral
-            if abs(obs.face_tilt_deg) < 25:
-                ctx.motion.odom.correct(th=slot.approach_heading - obs.face_tilt_deg,
-                                        imu_yaw=ctx.io.yaw_deg())
+            fwd = obs.range_mm - (g["tine_x1"] - g["camera_x"]) - _standoff(ctx, slot)
+            if abs(obs.face_tilt_deg) < 10:
+                # blend the vision heading with the IMU heading (both ~0.5 deg noise)
+                th_vis = slot.approach_heading - obs.face_tilt_deg
+                th = p.th + 0.5 * wrap_deg(th_vis - p.th)
+                ctx.motion.odom.correct(th=th, imu_yaw=ctx.io.yaw_deg())
                 p = ctx.motion.pose
-                lx, ly = p.to_local(target.x, target.y)
-            ctx.motion.odom.correct(*_relocalise(p, ly - obs.lateral_mm, lx - fwd))
+            # re-localise the pose from the box (its position is known from the field model)
+            dl, df = ly - obs.lateral_mm, lx - fwd
+            x, y = p.to_world(df, dl)
+            ctx.motion.odom.correct(x=x, y=y)
             return obs.lateral_mm, fwd
     return ly, lx
 
 
-def _relocalise(p: Pose, dlat: float, dfwd: float) -> tuple[float, float]:
-    """Shift the pose estimate by (dfwd, dlat) expressed in the robot frame."""
-    r = math.radians(p.th)
-    return (p.x + dfwd * math.cos(r) - dlat * math.sin(r),
-            p.y + dfwd * math.sin(r) + dlat * math.cos(r))
-
-
-def _shuffle(ctx, lateral: float, heading: float) -> None:
-    """Small sideways correction (<= ~15 mm) keeping the heading: reverse S-curve then drive
-    forward straight. Two reverse arcs of length s with steer +d then -d shift the rear axle by
-    about s^2 * tan(d) / L toward the robot's left for d > 0."""
-    L = ctx.cfg.robot["geometry"]["wheelbase"]
-    s = 75.0
-    tan_d = min(0.62, abs(lateral) * L / (s * s))
-    d = math.degrees(math.atan(tan_d)) * math.copysign(1, lateral)
-    m = ctx.motion
-    start0 = Pose(m.pose.x, m.pose.y, m.pose.th)
-    for steer in (d, -d):
-        start = Pose(m.pose.x, m.pose.y, m.pose.th)
-        while start.dist(m.pose) < s:
-            m.tick(-100, steer)
-    m.halt(0.1)
-    m.k_turn(heading, tol_deg=2.5, leg_mm=50, speed=100)
-    # come back exactly as far as the S-curve moved us backwards along the heading
-    back, _ = m.pose.to_local(start0.x, start0.y)
-    if back > 5:
-        m.drive_distance(back, 80)
-
-
-def _sidestep(ctx, lateral: float, heading: float) -> None:
-    """Large sideways correction in an aisle: turn to face along the aisle, drive, turn back.
-    The two multi-point turns shift the robot themselves, so the drive distance is computed
-    with the kinematic prediction: D = lateral - (shift caused by the two turns)."""
-    m = ctx.motion
-    side = heading + (90 if lateral > 0 else -90)
-    p0 = Pose(m.pose.x, m.pose.y, m.pose.th)
-    p1 = m.predict_k_turn(p0, side, tol_deg=3, first="reverse")
-    p2 = m.predict_k_turn(p1, heading, tol_deg=3, first="reverse")
-    turn_shift = p0.to_local(p2.x, p2.y)[1]          # left shift of p2 in p0's frame
-    drive = abs(lateral) - math.copysign(1, lateral) * turn_shift
-    m.k_turn(side, tol_deg=3, first="reverse")
-    if abs(drive) > 3:
-        m.drive_distance(abs(drive), math.copysign(90, drive))
-    m.k_turn(heading, tol_deg=3, first="reverse")
+def unit_occupied(ctx: MissionContext, slot: SlotTarget) -> bool:
+    """Facing a unit from the travel line: is there a box on its middle level (at the expected
+    distance - not a box in the next row seen through the empty shelf)?"""
+    g = ctx.cfg.robot["geometry"]
+    expect = g["tine_x1"] - g["camera_x"] + _standoff(ctx, slot)
+    hits = 0
+    for _ in range(3):
+        obs = ctx.perception.box_obs(ctx.motion.pose, slot.support_mm, slot.approach_heading)
+        ctx.motion.tick(0, 0)
+        if obs is not None and abs(obs.lateral_mm) < 110 and abs(obs.range_mm - expect) < 120:
+            hits += 1
+    return hits >= 2
 
 
 # ---------------------------------------------------------------------------- fork actions
 def pick(ctx: MissionContext, slot: SlotTarget) -> bool:
     lift = ctx.cfg.robot["lift"]
-    standoff = ctx.cfg.field["standoff"]
-    lift_wait(ctx, carriage_for(ctx, slot.support_mm + lift["insert_gap"]))
+    set_tine(ctx, slot.support_mm + lift["insert_gap"])
     approach_slot(ctx, slot, see_box=True)
-    insert = standoff + INSERT_DEPTH
-    ctx.motion.drive_distance(insert, 80)
-    lift_wait(ctx, carriage_for(ctx, slot.support_mm + lift["insert_gap"] + lift["lift_clearance"]))
+    insert = _standoff(ctx, slot) + INSERT
+    ctx.motion.drive_distance(insert, ctx.cfg.robot["drive"]["approach_speed"])
+    set_tine(ctx, slot.support_mm + lift["insert_gap"] + lift["lift_clearance"])
     ctx.motion.tick(0, 0)
     seated = ctx.motion.tel.box_seated
-    ctx.motion.drive_distance(insert + 40, -120)
+    ctx.motion.drive_distance(insert, -120)
     ctx.event("pick", slot=slot.name, seated=seated)
+    if seated:
+        ctx.carry_offset = ctx.cfg.robot["geometry"]["tine_x1"] - INSERT + 50
+        set_tine(ctx, lift["carry_height"])
     return seated
 
 
 def place(ctx: MissionContext, slot: SlotTarget) -> bool:
     lift = ctx.cfg.robot["lift"]
-    standoff = ctx.cfg.field["standoff"]
-    lift_wait(ctx, carriage_for(ctx, slot.support_mm + lift["insert_gap"] + lift["lift_clearance"]))
+    set_tine(ctx, slot.support_mm + lift["insert_gap"] + lift["lift_clearance"])
     approach_slot(ctx, slot, see_box=False)
-    insert = standoff + INSERT_DEPTH
-    ctx.motion.drive_distance(insert, 80)
-    lift_wait(ctx, carriage_for(ctx, slot.support_mm + lift["insert_gap"]))
+    insert = _standoff(ctx, slot) + INSERT
+    ctx.motion.drive_distance(insert, ctx.cfg.robot["drive"]["approach_speed"])
+    set_tine(ctx, slot.support_mm + lift["insert_gap"])
     ctx.motion.tick(0, 0)
     released = not ctx.motion.tel.box_seated
-    ctx.motion.drive_distance(insert + 40, -120)
-    lift_wait(ctx, carriage_for(ctx, max(slot.support_mm, 45) + lift["insert_gap"]))
+    ctx.motion.drive_distance(insert, -120)
+    set_tine(ctx, lift["travel_height"])
     ctx.event("place", slot=slot.name, released=released)
     return released
 
 
-def _p(p: Pose) -> list:
-    return [round(p.x), round(p.y), round(p.th, 1)]
+# ---------------------------------------------------------------------------- end of run
+def park(ctx: MissionContext) -> None:
+    """Drive to the nearer charging station (any overlap with the yellow pad counts)."""
+    p = ctx.motion.pose
+    st = min(("A", "C"), key=lambda s: p.dist(ctx.graph.nodes[f"ST{s}"]))
+    navigate(ctx, f"ST{st}")
+    ctx.motion.halt()
+    ctx.event("parked", station=st, pose=_p(ctx.motion.pose))

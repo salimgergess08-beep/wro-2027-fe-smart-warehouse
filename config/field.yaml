@@ -57,7 +57,7 @@ zones:
 poses:
   read_A:   [381, 1880, 90]               # in front of cards 1-3
   read_C:   [1905, 1880, 90]              # in front of cards 4-6
-  cone_look: [1143, 1760, 270]            # looks down aisles 2 and 3 towards the cone squares at y=1318
+  cone_look: [1143, 1880, 270]            # looks down aisles 2 and 3 towards the cone squares at y=1318 (~500 mm)
 corridor_y: 1640                          # free lane between rack ends (1360) and the workbench zone
 wb_align_gap: 25                          # fork tip -> workbench front edge before inserting
 rack_standoff: 40                         # fork tip -> box face when the robot is on travel_x (210 - 170)

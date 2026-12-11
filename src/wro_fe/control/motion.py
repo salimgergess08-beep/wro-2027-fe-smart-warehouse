@@ -1,7 +1,7 @@
-"""Motion primitives for a car-like (Ackermann) robot.
+"""Motion primitives for the differential-drive robot (turns on the spot).
 
-All loops run at CONTROL_HZ and call `tick()`, which reads telemetry, updates odometry and
-checks the global time limit / abort conditions.
+All loops run at CONTROL_HZ and call `tick(v, w)`, which rate-limits the command, reads
+telemetry, updates odometry and checks the global time limit / abort conditions.
 """
 from __future__ import annotations
 
@@ -16,152 +16,128 @@ CONTROL_HZ = 50.0
 
 
 class Abort(Exception):
-    """Raised to abandon the current primitive (timeout, fault, run time over)."""
+    """Raised to abandon the current primitive (timeout, fault, run time over, run ended)."""
 
 
 class Motion:
     def __init__(self, io, cfg: dict, start: Pose, deadline_s: float | None = None):
         self.io, self.cfg = io, cfg
-        g = cfg["geometry"]
-        self.L = g["wheelbase"]
-        self.max_steer = g["steer_max_deg"]
-        self.odom = Odometry(start, self.L, getattr(io, "mm_per_count", 0.2246))
+        g, d = cfg["geometry"], cfg["drive"]
+        k = math.pi * g["wheel_d"] / g["counts_per_rev"]
+        self.odom = Odometry(start, g["track"], k)
         self.deadline = deadline_s
         self.v_cmd = 0.0
-        self.max_acc = cfg["drive"]["max_accel"]
+        self.w_cmd = 0.0
+        self.max_acc = d["max_accel"]
+        self.max_wacc = d["max_ang_accel"]
+        self.turn_rate = d["turn_rate"]
         self.tel = io.telemetry()
 
-    # ------------------------------------------------------------------ basic loop
     @property
     def pose(self) -> Pose:
         return self.odom.pose
 
-    def tick(self, v: float, steer: float) -> Pose:
+    # ------------------------------------------------------------------ basic loop
+    def tick(self, v: float, w: float) -> Pose:
         dt = 1.0 / CONTROL_HZ
-        dv = max(-self.max_acc * dt, min(self.max_acc * dt, v - self.v_cmd))
-        self.v_cmd += dv
-        self.io.drive(self.v_cmd, max(-self.max_steer, min(self.max_steer, steer)))
+        self.v_cmd += max(-self.max_acc * dt, min(self.max_acc * dt, v - self.v_cmd))
+        self.w_cmd += max(-self.max_wacc * dt, min(self.max_wacc * dt, w - self.w_cmd))
+        self.io.drive(self.v_cmd, self.w_cmd)
         self.io.sleep(dt)
         self.tel = self.io.telemetry()
         if self.tel.motor_fault:
             raise Abort("motor driver fault")
+        if self.tel.estop:
+            raise Abort("emergency stop pressed")
+        over = getattr(self.io, "run_over", None)
+        if over:
+            raise Abort("run ended: " + over)
         if self.deadline is not None and self.io.now() > self.deadline:
             raise Abort("run time limit")
-        return self.odom.update(self.tel.enc_count, self.tel.steer_deg, self.io.yaw_deg())
+        return self.odom.update(self.tel.enc_l, self.tel.enc_r, self.io.yaw_deg())
 
-    def halt(self, settle_s: float = 0.15, steer: float = 0.0) -> None:
+    def halt(self, settle_s: float = 0.12) -> None:
         t_end = self.io.now() + settle_s
-        while self.io.now() < t_end:
-            self.tick(0.0, steer)
-        self.v_cmd = 0.0
+        while self.io.now() < t_end or abs(self.v_cmd) > 1 or abs(self.w_cmd) > 1:
+            self.tick(0.0, 0.0)
 
-    # ------------------------------------------------------------------ line tracking (Stanley)
+    # ------------------------------------------------------------------ turning on the spot
+    def turn_to(self, heading: float, tol_deg: float = 1.0, timeout_s: float = 6.0) -> None:
+        """Rotate in place to an absolute heading (shortest direction), trapezoidal rate profile."""
+        t_end = self.io.now() + timeout_s
+        while True:
+            err = wrap_deg(heading - self.pose.th)
+            if abs(err) <= tol_deg and abs(self.w_cmd) < 15:
+                break
+            if self.io.now() > t_end:
+                raise Abort("turn timeout")
+            # rate that can still stop in time: w = sqrt(2 * a * err), capped; gain near the end
+            w = min(self.turn_rate, math.sqrt(2 * self.max_wacc * 0.8 * abs(err)), 4.0 * abs(err) + 4)
+            self.tick(0.0, math.copysign(w, err))
+        self.halt(0.08)
+
+    # ------------------------------------------------------------------ straight lines
     def follow_segment(self, a: Pose, b: Pose, speed: float, stop_at_end: bool = True,
-                       tol: float = 25.0, timeout_s: float = 20.0, check=None) -> None:
-        """Track the straight line a->b (forward if speed>0, reverse if speed<0) until b is passed.
-        `check(pose)` may raise Abort or return False to stop early (e.g. a cone ahead)."""
+                       tol: float = 8.0, timeout_s: float = 20.0, check=None) -> None:
+        """Drive along the line a->b (forward if speed > 0, reverse if < 0) until b is reached.
+        Heading controller: w = k_th * heading error + k_e * cross-track error.
+        `check(pose)` may return False to stop early (e.g. a cone ahead)."""
         seg_th = math.degrees(math.atan2(b.y - a.y, b.x - a.x))
         seg_len = math.hypot(b.x - a.x, b.y - a.y)
         rev = speed < 0
+        face_th = seg_th + (180.0 if rev else 0.0)
+        c, s = math.cos(math.radians(seg_th)), math.sin(math.radians(seg_th))
         t_end = self.io.now() + timeout_s
-        k_cross = 1.2
         while True:
             p = self.pose
-            # progress along the segment and signed cross-track error (+ = left of the line)
             dx, dy = p.x - a.x, p.y - a.y
-            c, s = math.cos(math.radians(seg_th)), math.sin(math.radians(seg_th))
             along = dx * c + dy * s
-            cross = -dx * s + dy * c
-            if along >= seg_len - tol:
+            cross = -dx * s + dy * c                    # + = left of the line (in travel direction)
+            remaining = seg_len - along
+            if remaining <= tol:
                 break
             if self.io.now() > t_end:
                 raise Abort("segment timeout")
             if check is not None and check(p) is False:
                 break
-            v = speed
-            remaining = seg_len - along
-            if stop_at_end and remaining < 250:
-                v = math.copysign(max(80.0, abs(speed) * remaining / 250), speed)
-            # Stanley: heading error + atan(k*e / v)
-            if not rev:
-                head_err = wrap_deg(seg_th - p.th)
-                steer = head_err + math.degrees(math.atan2(-k_cross * cross, max(abs(v), 50) / 10))
-            else:
-                # reversing: control the rear axle along the line, robot faces opposite way
-                head_err = wrap_deg(seg_th + 180 - p.th)
-                steer = -head_err + math.degrees(math.atan2(k_cross * cross, max(abs(v), 50) / 10))
-            self.tick(v, steer)
+            v = abs(speed)
+            if stop_at_end:      # v = sqrt(2 a d): brake so that we stop at b
+                v = min(v, max(40.0, math.sqrt(2 * self.max_acc * 0.7 * max(remaining - tol, 0))))
+            head_err = wrap_deg(face_th - p.th)
+            cross_term = -0.25 * cross          # same sign forward and reverse (travel dir. rotates with w)
+            w = max(-90.0, min(90.0, 3.0 * head_err + max(-25.0, min(25.0, cross_term))))
+            self.tick(-v if rev else v, w)
         if stop_at_end:
             self.halt()
 
-    def drive_distance(self, dist: float, speed: float, steer: float = 0.0,
-                       hold_heading: bool = True, timeout_s: float = 10.0) -> float:
-        """Drive straight (holding the current heading) for `dist` mm. Returns distance done."""
+    def drive_distance(self, dist: float, speed: float, timeout_s: float = 10.0) -> float:
+        """Drive straight for `dist` mm holding the current heading (speed < 0 = reverse)."""
         start = Pose(self.pose.x, self.pose.y, self.pose.th)
-        th = self.pose.th
-        t_end = self.io.now() + timeout_s
-        sign = 1 if speed >= 0 else -1
-        while start.dist(self.pose) < abs(dist):
-            if self.io.now() > t_end:
-                raise Abort("drive_distance timeout")
-            s = steer
-            if hold_heading:
-                err = wrap_deg(th - self.pose.th)
-                s = 1.5 * err * sign
-            self.tick(speed, s)
-        self.halt()
+        end = start.forward(math.copysign(abs(dist), speed))
+        self.follow_segment(start, end, speed, tol=2.0, timeout_s=timeout_s)
         return start.dist(self.pose)
 
-    # ------------------------------------------------------------------ heading change in tight space
-    def k_turn(self, heading: float, leg_mm: float = 55.0, tol_deg: float = 4.0,
-               speed: float = 150.0, max_legs: int = 30, first: str = "forward") -> None:
-        """Change heading inside a small footprint: alternate SHORT forward full-lock and reverse
-        opposite-lock legs (a multi-point turn), like a real forklift in an aisle.
-        Short legs (~55 mm, ~12 deg each) keep the swept area close to the robot's own
-        footprint; long legs make the robot wander into the racks.  `first` = "reverse" when
-        the space ahead is short (e.g. facing a rack)."""
-        fwd = first == "forward"
-        for _ in range(max_legs):
-            err = wrap_deg(heading - self.pose.th)
-            if abs(err) <= tol_deg:
-                return
-            # forward: steer toward the target; reverse: steer away (rotates the same way)
-            steer = math.copysign(self.max_steer, err) * (1 if fwd else -1)
-            # don't overshoot: shorten the last leg to the remaining angle
-            leg = min(leg_mm, abs(math.radians(err)) * self.L / math.tan(math.radians(self.max_steer)) + 5)
-            start = Pose(self.pose.x, self.pose.y, self.pose.th)
-            t_end = self.io.now() + 5.0
-            while start.dist(self.pose) < leg:
-                e = wrap_deg(heading - self.pose.th)
-                if abs(e) <= tol_deg / 2 or math.copysign(1, e) != math.copysign(1, err):
-                    break
-                if self.io.now() > t_end:
-                    raise Abort("k_turn leg timeout")
-                self.tick(speed if fwd else -speed, steer)
-            self.halt(0.08)
-            fwd = not fwd
-        if abs(wrap_deg(heading - self.pose.th)) > tol_deg:
-            raise Abort("k_turn did not converge")
+    def go_to(self, target: Pose, speed: float, check=None, final_heading: float | None = None,
+              stop_at_end: bool = True) -> None:
+        """Turn on the spot toward the target (if more than 3 deg off), drive to it, optionally
+        turn to a final heading. With stop_at_end=False the robot rolls on into the next leg."""
+        if self.pose.dist(target) > 15:
+            brg = self.pose.bearing_to(target)
+            if speed < 0:
+                brg += 180
+            if abs(wrap_deg(brg - self.pose.th)) > (3 if abs(self.v_cmd) < 50 else 12):
+                self.turn_to(brg, tol_deg=2.0)
+            self.follow_segment(Pose(self.pose.x, self.pose.y), target, speed, check=check,
+                                stop_at_end=stop_at_end, tol=8.0 if stop_at_end else 30.0)
+        if final_heading is not None:
+            self.turn_to(final_heading)
 
-    def predict_k_turn(self, start: Pose, heading: float, leg_mm: float = 55.0, tol_deg: float = 4.0,
-                       first: str = "forward") -> Pose:
-        """Where will k_turn() leave the robot?  Runs the *identical* k_turn code on a noise-free
-        copy of the vehicle model (hal.sim_io: bicycle model + servo slew + speed lag), so the
-        prediction includes braking overshoot and steering transitions.  Used to choose the turn's
-        start point so the robot ENDS on the slot line.  ~20 ms on a Pi 5."""
-        from ..hal.sim_io import SimIO
-
-        sim = SimIO(self.cfg, Pose(start.x, start.y, start.th), noise=False)
-        twin = Motion(sim, self.cfg, Pose(start.x, start.y, start.th))
-        try:
-            twin.k_turn(heading, leg_mm=leg_mm, tol_deg=tol_deg, first=first)
-        except Abort:
-            pass
-        return Pose(sim.true.x, sim.true.y, sim.true.th)
-
-    def go_to(self, target: Pose, speed: float, check=None) -> None:
-        """Turn toward a point (k-turn if more than ~60 deg off) then track a line to it."""
-        brg = self.pose.bearing_to(target)
-        if abs(wrap_deg(brg - self.pose.th)) > 60:
-            self.k_turn(brg, tol_deg=8)
-        self.follow_segment(Pose(self.pose.x, self.pose.y), target, speed, check=check)
+    def shift_sideways(self, lateral: float, speed: float = 80.0) -> None:
+        """Move `lateral` mm to the left (negative = right) keeping the heading: turn 90 deg on the
+        spot, drive, turn back. Exact for a differential drive (no multi-point manoeuvre)."""
+        if abs(lateral) < 1.5:
+            return
+        h0 = self.pose.th
+        self.turn_to(h0 + math.copysign(90, lateral), tol_deg=0.7)
+        self.drive_distance(abs(lateral), speed)
+        self.turn_to(h0, tol_deg=0.7)

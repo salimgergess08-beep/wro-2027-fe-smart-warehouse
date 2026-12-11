@@ -22,9 +22,13 @@ class MissionContext:
     perception: Perception
     graph: FieldGraph
     run_dir: pathlib.Path | None = None
-    tasks: list = field(default_factory=list)       # from dot cards (or fallback)
-    done: list = field(default_factory=list)        # results of served tasks
-    wb_next_slot: int = 0
+    station: str | None = None                       # "A" or "C" (detected at the start)
+    blocked: tuple = ()                              # blocked aisle numbers (detected)
+    orders: dict = field(default_factory=dict)       # order area -> rack unit (Mission 1)
+    done: list = field(default_factory=list)         # results of trips
+    occupied: set = field(default_factory=set)       # rack units seen/known to hold a box
+    wb_used: set = field(default_factory=set)        # workbench places already filled
+    carry_offset: float = 140.0                      # carried box centre, mm ahead of the turning centre
     t_start: float = 0.0
 
     def event(self, kind: str, **data) -> None:
@@ -33,7 +37,7 @@ class MissionContext:
         log.info("%s", rec)
         if self.run_dir:
             with open(self.run_dir / "events.jsonl", "a") as f:
-                f.write(json.dumps(rec) + "\n")
+                f.write(json.dumps(rec, default=str) + "\n")
 
     def time_left(self) -> float:
         lim = self.cfg.robot["safety"]["run_time_limit_s"]

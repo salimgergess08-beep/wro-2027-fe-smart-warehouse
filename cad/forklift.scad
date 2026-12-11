@@ -27,7 +27,7 @@ plate_z    = 50;      // underside of the base plate above ground (motors hang b
 plate_t    = 4;
 plate_r    = 172;     // rear outline radius
 plate_hw   = 118;     // half width
-plate_xf   = 56;      // front edge of the plate
+plate_xf   = 50;      // front edge of the plate (15 mm clearance at full insertion)
 // ---------- upper deck (Pi 5) ----------
 deck_z     = plate_z + plate_t + 46;
 // ---------- mast / lift ----------
@@ -37,11 +37,11 @@ rail_len   = 250;     // MGN9 rail; MGN9C carriage -> 200 mm travel
 cam_z      = 400;     // camera lens height
 tine_x0    = 70;      // tine leaves the clamp here...
 tine_x1    = 170;     // ...and ends here (100 mm exposed); tip radius 171 mm
-fork_w     = 40;      // < 55 mm box tunnel
+fork_w     = 30;      // 55 mm box tunnel -> +-12.5 mm lateral tolerance
 fork_t     = 3;       // 40 x 3 mm aluminium flat bar (tunnel is 10 mm high)
 // ---------- casters ----------
 caster_rear_x  = -140;
-caster_front_x = 40;  // anti-tip: 3 mm above the ground in normal driving
+caster_front_x = 35;  // anti-tip: 3 mm above the ground in normal driving
 
 pi_holes   = [[0,0],[58,0],[0,49],[58,49]];          // Raspberry Pi 5, M2.5
 pico_holes = [[0,0],[47,0],[0,11.4],[47,11.4]];      // Pico 2, M2
@@ -147,7 +147,7 @@ module fork_carriage() {          // bolts to the MGN9C block (M3 15 x 10) and c
   }
 }
 
-module fork_tine() {   // reference: 40 x 3 mm aluminium flat bar, tip chamfered to 1.5 mm
+module fork_tine() {   // reference: 30 x 3 mm aluminium flat bar, tip chamfered to 1.5 mm
   len = tine_x1 - (mast_x + 26 + 6);
   hull() { cube([len - 6, fork_w, fork_t]); translate([len,4,0]) cube([0.1, fork_w-8, 1.5]); }
 }

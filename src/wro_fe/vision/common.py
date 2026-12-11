@@ -44,6 +44,17 @@ class CameraModel:
         left = -(u - self.cx) * slant / math.hypot(self.f, v - self.cy) if self.f else 0.0
         return fwd, left
 
+    def project(self, fwd: float, left: float, z: float) -> tuple[float, float] | None:
+        """(forward, left, height) relative to the camera foot point -> pixel (u, v); inverse of
+        plane_point(). None if the point is behind the camera."""
+        dz = self.cam_h - z
+        # rotate into the camera frame: optical axis pitched down by `pitch`
+        zc = fwd * math.cos(self.pitch) + dz * math.sin(self.pitch)       # depth along the axis
+        yc = -fwd * math.sin(self.pitch) + dz * math.cos(self.pitch)      # down in the image
+        if zc <= 1:
+            return None
+        return self.cx - self.f * left / zc, self.cy + self.f * yc / zc
+
     def range_from_width(self, width_px: float, real_mm: float) -> float:
         return self.f * real_mm / max(width_px, 1e-6)
 

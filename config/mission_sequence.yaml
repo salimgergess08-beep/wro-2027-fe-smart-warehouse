@@ -1,11 +1,6 @@
-# Default run sequence. Each step names a mission in src/wro_fe/missions/.
-# Replace/extend once the official 2027 missions are known (docs/01_rules_summary.md §5).
-sequence:
-  - {mission: home_lift}
-  - {mission: read_cards, at: START}
-  - {mission: serve_tasks}            # pick & deliver every task from the dot cards, nearest first
-  - {mission: park, at: PARK}
-# Used when the card table is empty or a card can't be read (so the robot still scores):
-fallback_tasks:
-  - {rack: R1, face: E, slot: 2, level: 1, deliver: WB}
-  - {rack: R2, face: W, slot: 3, level: 1, deliver: WB}
+# Which Advanced mission the robot runs when the start button is pressed (GaR p.21-29):
+#   1 = Route Replanning, 2 = Product Classification.
+# Selecting the PROGRAM before the run is allowed; nothing about the randomised field setup is
+# entered (GR 6.14) - station, cards, cones and products are all detected by the robot.
+# On the robot: deploy/competition_mode.sh 1|2 rewrites this value (or pass --mission).
+mission: 1

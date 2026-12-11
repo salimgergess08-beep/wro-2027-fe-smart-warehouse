@@ -1,7 +1,9 @@
-"""Dead-reckoning pose estimate: encoder distance + IMU yaw (with a steering-model fallback).
+"""Dead-reckoning pose for a differential drive: wheel encoders + IMU heading.
 
-The IMU (BNO085 game rotation vector) gives a drift-free-ish heading over a 3-minute run; the
-encoder gives distance. Pose is RESET from vision/ToF at known features (see `correct`).
+Distance = mean of the two wheel increments. Heading = complementary blend of the encoder
+heading ((dR - dL) / track) and the BNO085 game-rotation-vector yaw (weight `imu_weight`).
+The pose is RESET from external measurements (station walls, aisle racks, boxes, workbench)
+with `correct()`.
 """
 from __future__ import annotations
 
@@ -11,30 +13,32 @@ from ..geometry import Pose, wrap_deg
 
 
 class Odometry:
-    def __init__(self, start: Pose, wheelbase: float, mm_per_count: float = 0.2246,
+    def __init__(self, start: Pose, track: float = 210.0, mm_per_count: float = 0.09778,
                  imu_weight: float = 0.98):
         self.pose = Pose(start.x, start.y, start.th)
         self.th0 = start.th
-        self.L = wheelbase
+        self.track = track
         self.k = mm_per_count
         self.w = imu_weight
-        self._last_count: int | None = None
+        self._last: tuple[int, int] | None = None
         self.yaw_offset = 0.0
         self.travelled = 0.0
 
-    def update(self, enc_count: int, steer_deg: float, imu_yaw: float | None) -> Pose:
-        if self._last_count is None:
-            self._last_count = enc_count
+    def update(self, enc_l: int, enc_r: int, imu_yaw: float | None) -> Pose:
+        if self._last is None:
+            self._last = (enc_l, enc_r)
             return self.pose
-        d = (enc_count - self._last_count) * self.k
-        self._last_count = enc_count
+        dl = (enc_l - self._last[0]) * self.k
+        dr = (enc_r - self._last[1]) * self.k
+        self._last = (enc_l, enc_r)
+        d = (dl + dr) / 2
         self.travelled += abs(d)
-        model_th = self.pose.th + math.degrees(d * math.tan(math.radians(steer_deg)) / self.L)
+        enc_th = self.pose.th + math.degrees((dr - dl) / self.track)
         if imu_yaw is not None:
             imu_th = wrap_deg(self.th0 + imu_yaw + self.yaw_offset)
-            th_new = wrap_deg(model_th + self.w * wrap_deg(imu_th - model_th))
+            th_new = wrap_deg(enc_th + self.w * wrap_deg(imu_th - enc_th))
         else:
-            th_new = wrap_deg(model_th)
+            th_new = wrap_deg(enc_th)
         mid = math.radians(self.pose.th + wrap_deg(th_new - self.pose.th) / 2)
         self.pose = Pose(self.pose.x + d * math.cos(mid), self.pose.y + d * math.sin(mid), th_new)
         return self.pose

@@ -16,16 +16,18 @@ log = logging.getLogger(__name__)
 
 
 def parse_telemetry(line: str) -> Telemetry | None:
+    """'T <ms> <enc_l> <enc_r> <v_l> <v_r> <lift_mm> <flags> <mA_l> <mA_r>' -> Telemetry."""
     p = line.split()
-    if len(p) < 7 or p[0] != "T":
+    if len(p) < 8 or p[0] != "T":
         return None
     try:
-        flags = int(p[6])
-        return Telemetry(t_ms=int(p[1]), enc_count=int(p[2]), speed=float(p[3]),
-                         steer_deg=float(p[4]), lift_mm=float(p[5]),
+        flags = int(p[7])
+        return Telemetry(t_ms=int(p[1]), enc_l=int(p[2]), enc_r=int(p[3]), v_l=float(p[4]),
+                         v_r=float(p[5]), lift_mm=float(p[6]),
                          lift_homed=bool(flags & 1), lift_moving=bool(flags & 2),
                          box_seated=bool(flags & 4), motor_fault=bool(flags & 8),
-                         watchdog=bool(flags & 16), lift_limit=bool(flags & 32))
+                         watchdog=bool(flags & 16), lift_limit=bool(flags & 32),
+                         estop=bool(flags & 64))
     except ValueError:
         return None
 

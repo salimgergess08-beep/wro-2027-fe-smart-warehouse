@@ -15,9 +15,9 @@
 | Decision | Choice | Reason |
 |---|---|---|
 | Drive | **2 × Pololu 25D 47:1 HP gearmotors with encoders + 2 ball casters** (tricycle with an anti-tip caster) | turns on the spot about the wheel axis; easy, exact lateral corrections (turn, drive, turn) |
-| Swept radius | **every point ≤ 175 mm from the turning centre**, including the 100 mm tine and a carried box (tip at 171, box corner at 174.6 mm) | turns inside a 400 mm aisle with 25 mm clearance on each side |
+| Swept radius | **every point ≤ 180 mm from the turning centre**, including the 100 mm tine and a carried box (tip at 170, carried-box corner at 179.5 mm) | turns inside a 400 mm aisle with 20 mm clearance on each side (checked by `test_turn_radius_rule` and by the simulator collision model) |
 | Lift | NEMA17 pancake stepper + GT2 belt + MGN9 rail, 200 mm travel, tine underside 45…245 mm | only 2 heights are needed: workbench 45 mm and middle rack level 225 mm (GaR p. 10, 17, 25) |
-| Fork | single 40 × 3 mm aluminium tine, 100 mm exposed | fits the 55 × 10 mm tunnel under the box (official STL); 65 mm insert passes the box's centre of mass |
+| Fork | single **30 × 3 mm** aluminium tine, 100 mm exposed | fits the 55 × 10 mm tunnel under the box (official STL) with **±12.5 mm** lateral tolerance (a 40 mm tine gave only ±7.5 mm and failed about 1 pick in 8 in simulation); 95 mm insert puts the tine well past the box's centre of mass |
 | Camera | Camera Module 3 Wide on a **400 mm mast**, pitched 45° down | reads cards on the floor, sees cones in aisles 2 and 3 from one pose, looks *into* the open boxes for products |
 | Compute | Raspberry Pi 5 8 GB (vision, planning) + Pico 2 (real-time I/O, watchdog) | see "Why a Pico" |
 | Safety | **22 mm latching e-stop in series with motor and stepper power** | GR p. 10 §6.18: stops the moving mechanisms without software |
@@ -26,7 +26,7 @@
 | | Value | Limit |
 |---|---|---|
 | Length × width × height | 342 × 236 × ≈415 mm | 500 × 500 × 500 (GR 5.6) |
-| Max radius from the turning centre (fork, box) | 175 mm | aisle half-width 200 mm |
+| Max radius from the turning centre (fork, box) | 180 mm | aisle half-width 200 mm |
 | Estimated mass | ≈ 1.4 kg | 6.0 kg (GR 5.8) |
 | Centre of mass | ≈ 18 mm behind the wheel axis | must stay between the wheels and the rear caster; the front anti-tip caster sits 3 mm above the ground and catches hard braking |
 | Ground clearance | 50 mm under the plate; motors 22 mm | flat mat |
@@ -35,10 +35,11 @@
 ### Fork geometry versus the rack (GaR p. 9, 11)
 * The robot stands on the aisle travel line. The box face is 210 mm from that line (rack front at
   200 mm plus 10 mm), so the tine tip at 170 mm leaves **40 mm standoff**.
-* Insert **105 mm** (tip 65 mm under the box). The plate front then sits 25 mm and the fork carriage
-  19 mm from the rack front.
+* Insert **95 mm** (`INSERT` in `missions/primitives.py`; tip 55 mm under the box). The plate front
+  (x = 50 mm, front caster at x = 35 mm) then stays 55 mm from the rack front, and the carried box
+  centre ends up 125 mm ahead of the turning centre (box corner at 179.5 mm radius).
 * Pick: tine underside at 228.5 mm (3.5 mm above the shelf, inside the 10 mm tunnel), insert, lift
-  12 mm, back out 105 mm, then turn. Place is the same in reverse; the box-seated microswitch confirms.
+  12 mm, back out 95 mm, then turn. Place is the same in reverse; the box-seated microswitch confirms.
 
 ## 2. Parts list (total **$622**, budget $700)
 
@@ -64,7 +65,7 @@ Prices are list prices as known in Dec 2026, gathered without access to the vend
 | Lift | BIGTREETECH TMC2209 V1.3 stepper driver | 1 | 8.00 | [link](https://biqu.equipment/products/bigtreetech-tmc2209-stepper-motor-driver-for-3d-printer-board-vs-tmc2208) | Silent; 1/16 microstep; StallGuard optional |
 | Lift | MGN9 linear rail 250 mm with MGN9C carriage | 1 | 16.00 | [link](https://www.amazon.com/s?k=MGN9C+250mm+linear+rail) | Cut/print to 230 mm usable |
 | Lift | GT2 belt 6 mm (1 m) + 20T pulley 5 mm bore + idler | 1 | 9.00 | [link](https://www.amazon.com/s?k=GT2+20T+pulley+idler+belt+kit) | 0.025 mm per microstep (1/8) |
-| Lift | Aluminium flat bar 40 x 3 mm (1 m) | 1 | 9.00 | [link](https://www.amazon.com/s?k=aluminum+flat+bar+40mm+x+3mm) | Fork tine (70 mm piece); rest = spares |
+| Lift | Aluminium flat bar 30 x 3 mm (1 m) | 1 | 9.00 | [link](https://www.amazon.com/s?k=aluminum+flat+bar+30mm+x+3mm) | Fork tine (130 mm piece); rest = spares |
 | Lift | Aluminium square tube 10 x 10 x 1 mm (1 m) | 1 | 7.00 | [link](https://www.amazon.com/s?k=10mm+aluminum+square+tube) | Camera post from the mast top (320 mm) to 400 mm |
 | Lift | Micro limit switches (pack) | 1 | 6.00 | [link](https://www.amazon.com/s?k=micro+limit+switch+lever) | Lift home + box-seated switch |
 | Sensors | Adafruit BNO085 9-DOF IMU (STEMMA QT) | 1 | 25.00 | [link](https://www.adafruit.com/product/4754) | On-chip sensor fusion -> stable yaw |

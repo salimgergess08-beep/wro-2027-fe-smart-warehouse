@@ -42,7 +42,9 @@ vcgencmd get_throttled                 # must be 0x0 under load (power + cooling
 ## 5. Autostart behaviour
 * `wro-robot.service` starts at boot and runs `python -m wro_fe.main`. It beeps twice and **blinks
   the start-button LED** = READY. The robot does **nothing** until the start button is pressed
-  (prior-season start procedure: power switch, wait, then start button).
+  (GR p. 10 §6.9–6.13: one power switch → waiting state → one start button, no menus).
+* The **mission program** (1 = Route Replanning, 2 = Product Classification) comes from
+  `config/mission_sequence.yaml`; set it before quarantine with `competition_mode.sh on 1|2`.
 * After the run (or a crash) systemd restarts it after 2 s, ready again.
 * Logs: `journalctl -u wro-robot -f`. Each run also writes `~/runs/<timestamp>/run.log`,
   `events.jsonl` and sample camera images.
@@ -51,7 +53,9 @@ vcgencmd get_throttled                 # must be 0x0 under load (power + cooling
 
 ## 6. Competition day
 ```bash
-sudo bash deploy/competition_mode.sh on     # Wi-Fi + Bluetooth off (verify the 2027 rule)
+sudo bash deploy/competition_mode.sh on 1   # Wi-Fi + Bluetooth off, mission 1 program
 ```
+GR p. 9 §6.4–6.6: no communication with anything outside the robot during runs, and
+on-board links must be wired. Practice time allows wireless (§9.11); use `… off` there.
 Then power-cycle with the main switch and wait for the blinking LED.
 Use `… off` afterwards to get Wi-Fi back.

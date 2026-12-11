@@ -1,8 +1,8 @@
-"""Encoding-agnostic dot-card reader.
+"""Dot-card reader (WRO 2027: 9 die-face cards, number of dots = rack unit 1..9).
 
-Pipeline: find card (bright quadrilateral) -> perspective warp -> detect dark dots -> snap to
-rows x cols grid -> bit string key (+ colours). Mapping key -> task is in config/dot_cards.yaml
-(fill it in from the official Dot Cards PDF).
+Pipeline: find card(s) (bright quadrilaterals) -> perspective warp -> detect dark dots -> snap to
+the 3x3 grid -> bit string key. The UNIT is the dot count; the key is compared with the official
+pattern for that count (config/dot_cards.yaml) as a confidence check.
 """
 from __future__ import annotations
 
@@ -32,15 +32,21 @@ def _order_corners(pts: np.ndarray) -> np.ndarray:
 
 def find_card(bgr: np.ndarray, min_area_frac: float = 0.02) -> np.ndarray | None:
     """Largest bright convex quadrilateral = the card. Returns ordered corners or None."""
+    cards = find_cards(bgr, min_area_frac)
+    return cards[0] if cards else None
+
+
+def find_cards(bgr: np.ndarray, min_area_frac: float = 0.002) -> list[np.ndarray]:
+    """All bright convex quadrilaterals with a card-like aspect, largest first."""
     gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
     gray = cv2.GaussianBlur(gray, (5, 5), 0)
     _, th = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
     cnts, _ = cv2.findContours(th, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
     H, W = gray.shape
-    best, best_a = None, min_area_frac * H * W
+    found = []
     for c in cnts:
         a = cv2.contourArea(c)
-        if a < best_a or a > 0.9 * H * W:
+        if a < min_area_frac * H * W or a > 0.9 * H * W:
             continue
         x, y, w, h = cv2.boundingRect(c)
         if x <= 1 or y <= 1 or x + w >= W - 1 or y + h >= H - 1:
@@ -52,8 +58,9 @@ def find_card(bgr: np.ndarray, min_area_frac: float = 0.02) -> np.ndarray | None
         hull = cv2.convexHull(c)
         approx = cv2.approxPolyDP(hull, 0.03 * cv2.arcLength(hull, True), True)
         if len(approx) == 4:
-            best, best_a = approx, a
-    return None if best is None else _order_corners(best)
+            found.append((a, _order_corners(approx)))
+    found.sort(key=lambda t: -t[0])
+    return [c for _, c in found]
 
 
 def warp_card(bgr: np.ndarray, corners: np.ndarray, aspect: float, width: int = 200) -> np.ndarray:
@@ -125,6 +132,15 @@ def read_card(bgr: np.ndarray, cfg: dict) -> CardReading | None:
     corners = find_card(bgr)
     if corners is None:
         return None
+    return read_card_at(bgr, corners, cfg)
+
+
+def read_cards(bgr: np.ndarray, cfg: dict) -> list[CardReading]:
+    """Every card visible in the frame (the robot sees 2-3 order areas at once)."""
+    return [r for r in (read_card_at(bgr, c, cfg) for c in find_cards(bgr)) if r is not None]
+
+
+def read_card_at(bgr: np.ndarray, corners: np.ndarray, cfg: dict) -> CardReading | None:
     card = warp_card(bgr, corners, cfg.get("card_aspect", 1.4))
     dots = detect_dots(card, cfg)
     rows, cols = cfg["grid"]["rows"], cfg["grid"]["cols"]
@@ -143,8 +159,24 @@ def vote(readings: list[CardReading | None]) -> tuple[str | None, float]:
     return k, n / len(readings)
 
 
-def lookup(key: str | None, cfg: dict) -> dict | None:
-    if key is None:
-        return None
-    table = cfg.get("table") or {}
-    return table.get(key)
+def unit_of(reading: CardReading | None, cfg: dict) -> tuple[int | None, bool]:
+    """(rack unit, pattern_ok). Unit = dot count (1..9); pattern_ok = the bit pattern matches the
+    official die face for that count (either 180-degree orientation)."""
+    if reading is None or not 1 <= reading.count <= 9:
+        return None, False
+    pat = (cfg.get("patterns") or {}).get(reading.count)
+    if pat is None:
+        return reading.count, False
+    rows, cols = cfg["grid"]["rows"], cfg["grid"]["cols"]
+    ok = reading.key in (pat, rotate_key(pat, rows, cols)) or \
+        reading.key == canonical_key(pat, rows, cols)
+    return reading.count, ok
+
+
+def vote_units(units: list[int | None]) -> tuple[int | None, float]:
+    """Majority vote over several frames; None readings count against agreement."""
+    vals = [u for u in units if u is not None]
+    if not vals:
+        return None, 0.0
+    u, n = Counter(vals).most_common(1)[0]
+    return u, n / len(units)

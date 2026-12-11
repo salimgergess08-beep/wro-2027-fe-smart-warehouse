@@ -56,7 +56,7 @@ walls (side ToF), rack fronts, boxes (camera), the workbench (camera and ToF) an
    (GaR p. 17, p. 25). The bottom and top levels are never used.
 4. **Blocked aisles come in only two layouts, {2, 4} or {3, 1}** (GaR p. 22). It is therefore enough
    to see whether there are cones in aisle 2 or in aisle 3. Both aisles are visible from one pose,
-   `cone_look`, at (1143, 1760), facing the racks.
+   `cone_look`, at (1143, 1880), facing the racks.
 5. **Service plan per layout.** Each open inner aisle gives access to two rows:
 
 | Blocked aisles | Row 1 (units 1–3) | Row 2 (4–6) | Row 3 (7–9) |

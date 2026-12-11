@@ -1,31 +1,37 @@
-# Robot parameters. Units: mm, degrees, seconds.
-envelope:            # PRIOR-SEASON limits (verify in 2027 General Rules) and our measured size
-  max_mm: [300, 200, 300]
-  ours_mm: [296, 190, 291]
-  max_mass_kg: 1.5
+# Robot v3 parameters (differential drive). Units: mm, degrees, seconds.
+# Geometry origin = turning centre (midpoint of the drive wheels), x forward, y left.
+envelope:
+  max_mm: [500, 500, 500]          # GR p.8 §5.6 (before the start)
+  ours_mm: [342, 236, 418]         # measured on cad/assembly.stl
+  max_mass_kg: 6.0                 # GR p.8 §5.8
+  est_mass_kg: 1.4
 geometry:
-  wheelbase: 130
-  track: 182            # wheel centre to wheel centre
+  track: 210                       # wheel centre to wheel centre (calibrate: 10 spins on the spot)
   wheel_d: 70
-  steer_max_deg: 32
-  fork_tip_from_rear_axle: 261     # x distance rear-axle centre -> fork tip
-  body_front_from_rear_axle: 166   # front wheels / fork clamp: how far the body may approach a face
-  fork_exposed: 95                 # tine length ahead of the clamp (box is 100 deep)
-  camera_height: 268               # lens height above ground
-  camera_pitch_deg: 30             # tilted down
-  camera_x_from_rear_axle: 135
+  counts_per_rev: 2248.8           # 48 CPR x 46.85:1
+  r_max: 180                       # every point incl. fork (171) + carried box corner (179.5): 20 mm aisle clearance
+  body_front: 50                   # front edge of the base plate (15 mm from rack/workbench at full insertion)
+  tine_x0: 70                      # tine leaves the clamp
+  tine_x1: 170                     # tine tip
+  camera_x: 60                     # lens position, forward of the turning centre
+  camera_height: 400
+  camera_pitch_deg: 45             # tilted down
 lift:
-  # tine underside height above the mat = tine_offset + carriage_mm (carriage_mm = 0 at the home switch)
+  # tine underside height above the mat = tine_offset + carriage_mm (carriage 0 = home switch)
   tine_offset: 45.0
   travel: 200.0
-  lift_clearance: 12.0             # raise the box this much above the support after entering
-  insert_gap: 3.5                  # tine underside sits this far above the support surface when entering
-  speed: 60.0
+  lift_clearance: 12.0             # raise the box this much above its support after inserting
+  insert_gap: 3.5                  # tine underside above the support surface while inserting
+  travel_height: 170.0             # tine underside while driving with no box (between levels 1 and 2)
+  carry_height: 110.0              # tine underside while carrying a box (low centre of mass)
+  speed: 100.0                     # mm/s (2.5 rev/s of the 20T pulley)
 drive:
-  cruise_speed: 400                # mm/s on open routes
-  approach_speed: 100              # final approach to a box
-  reverse_speed: -150
-  max_accel: 800                   # mm/s^2 (applied by the Pi-side rate limiter)
+  cruise_speed: 600                # mm/s on open routes (80 % of the 750 mm/s free speed)
+  aisle_speed: 400
+  approach_speed: 150              # final approach / insertion
+  turn_rate: 180                   # deg/s for turns on the spot
+  max_accel: 700                   # mm/s^2 (keeps the CoM behind the wheel axis while braking)
+  max_ang_accel: 720               # deg/s^2
 serial:
   port: /dev/ttyAMA0
   baud: 921600
@@ -38,8 +44,9 @@ camera:
   hfov_deg: 102                    # Camera Module 3 Wide horizontal FOV
 safety:
   min_battery_v: 10.2
-  run_time_limit_s: 180            # PRIOR-SEASON assumption, verify in Game Rules
-  park_reserve_s: 20
+  run_time_limit_s: 180            # GR p.18 §10.1
+  park_reserve_s: 15
+  trip_estimate_s: 30               # prior; replaced by the measured mean after the first trip
 logging:
   dir: /home/pi/runs
   save_images: true

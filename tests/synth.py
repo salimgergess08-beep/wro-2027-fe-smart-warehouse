@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 
 
-def make_card(bits: str, rows=3, cols=3, w=200, aspect=1.4, colour=(20, 20, 20)):
+def make_card(bits: str, rows=3, cols=3, w=200, aspect=1.5, colour=(20, 20, 20)):
     h = int(w * aspect)
     card = np.full((h, w, 3), 245, np.uint8)
     r = int(0.09 * w)
@@ -40,12 +40,28 @@ def place_in_scene(card, size=(640, 480), angle=12.0, persp=0.08, bg=(60, 70, 60
     return scene
 
 
+def multi_card_scene(keys, size=(1280, 720), bg=(70, 80, 70)):
+    """Several upright cards side by side (like order areas 1-3 seen from the reading pose)."""
+    W, H = size
+    scene = np.full((H, W, 3), bg, np.uint8)
+    n = len(keys)
+    for i, k in enumerate(keys):
+        if k is None:
+            continue
+        card = make_card(k, w=160)
+        h, w = card.shape[:2]
+        x0 = int((i + 0.5) * W / n - w / 2)
+        y0 = (H - h) // 2
+        scene[y0:y0 + h, x0:x0 + w] = card
+    return scene
+
+
 def item_image(kind: str, size=(320, 240)):
     W, H = size
     img = np.full((H, W, 3), (40, 40, 40), np.uint8)
     white = (235, 235, 235)
     cx, cy = W // 2, H // 2
-    if kind == "cube":       # perspective hexagon (top face visible)
+    if kind == "block":      # perspective hexagon (top face visible)
         pts = np.int32([[cx - 40, cy - 25], [cx - 15, cy - 45], [cx + 45, cy - 45],
                         [cx + 45, cy + 35], [cx + 20, cy + 55], [cx - 40, cy + 55]])
         cv2.fillPoly(img, [pts], white)

@@ -80,7 +80,7 @@ class PiIO(RobotIO):
                 time.sleep(0.01)
                 s = adafruit_vl53l1x.VL53L1X(i2c)
                 s.set_address(TOF_ADDR[name])
-                s.distance_mode = 1          # short mode: up to 1.3 m, better in ambient light
+                s.distance_mode = 2          # long mode: up to ~3 m (station detection sees ~1.8 m)
                 s.timing_budget = 33
                 s.start_ranging()
                 self.tof[name] = s
@@ -99,6 +99,7 @@ class PiIO(RobotIO):
                 main={"size": tuple(c["size"]), "format": "RGB888"},
                 controls={"FrameRate": c["fps"]})
             cam.configure(conf)
+            self._still_cfg = cam.create_still_configuration(main={"size": (2304, 1296), "format": "RGB888"})
             cam.start()
             time.sleep(0.5)
             # Lock exposure and white balance: colour thresholds must not drift during the run
@@ -118,13 +119,13 @@ class PiIO(RobotIO):
 
     def _heartbeat(self) -> None:
         while self._hb_run:
-            v, s = self._last_drive
-            self.link.send(f"V {v:.1f} {s:.2f}")
+            v, w = self._last_drive
+            self.link.send(f"V {v:.1f} {w:.2f}")
             time.sleep(0.04)
 
-    def drive(self, speed_mm_s: float, steer_deg: float) -> None:
-        self._last_drive = (speed_mm_s, steer_deg)
-        self.link.send(f"V {speed_mm_s:.1f} {steer_deg:.2f}")
+    def drive(self, v_mm_s: float, w_deg_s: float) -> None:
+        self._last_drive = (v_mm_s, w_deg_s)
+        self.link.send(f"V {v_mm_s:.1f} {w_deg_s:.2f}")
 
     def lift_to(self, carriage_mm: float, speed: float | None = None) -> None:
         sp = speed or self.cfg["lift"]["speed"]
@@ -173,10 +174,13 @@ class PiIO(RobotIO):
         except Exception:
             return None
 
-    def frame(self):
+    def frame(self, hires: bool = False):
+        """Video frame (640x480) or, with hires=True, a 2304x1296 still for the dot cards.
+        picamera2 "RGB888" is stored as B,G,R in memory = exactly OpenCV's BGR order."""
         if self.cam is None:
             return None
-        # picamera2 "RGB888" is stored as B,G,R in memory = exactly OpenCV's BGR order
+        if hires:
+            return self.cam.switch_mode_and_capture_array(self._still_cfg, "main")
         return self.cam.capture_array("main")
 
     def start_pressed(self) -> bool:

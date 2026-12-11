@@ -1,57 +1,66 @@
-# Step 5c – Test plan for the real robot
+# Step 5c – Test plan (simulation evidence + real-robot plan)
 
-Run the tests **in this order**. Each stage depends on the one before. Record results in a copy
-of this table (date, pass/fail, numbers) and commit it: the Documentation rubric rewards
-evidence of testing.
+Run the stages **in order**; each one depends on the one before. Record results in a copy of
+these tables (date, pass/fail, numbers) and commit them: rubric criterion IV ("Systems
+integration, testing and engineering decisions") rewards evidence.
 
-## Stage 0 – on a PC (already passing in this repo)
-| ID | Test | Pass criterion |
-|---|---|---|
-| T-S1 | `python3 -m pytest -q` | 33/33 pass |
-| T-S2 | `PYTHONPATH=src python3 tools/sim_batch.py 10` | ≥ 18/20 tasks, mean time < 170 s |
+## Stage 0 – software on a PC (done: results below)
+| ID | Test | Pass criterion | Result (11 Dec 2026) |
+|---|---|---|---|
+| T-S1 | `python3 -m pytest -q` | all pass | **61/61 pass** |
+| T-S2 | `PYTHONPATH=src python3 tools/sim_batch.py 1 20`: Mission 1 over 20 random official setups (station, blocked layout, 5 cards) | mean ≥ 70/100, 0 rule violations | **mean 89.0, min 87, max 100; 0 violations; 0 collisions** |
+| T-S3 | `… sim_batch.py 2 20`: Mission 2 (station, layout, products, free units) | mean ≥ 70/100, 0 violations | **mean 98.8, min 90, max 100; 0 violations; 0 collisions** |
+| T-S4 | Stress: `WRO_SIM_STRESS=2 …` (all noise sources doubled: wheel slip 2 %, track 2 %, IMU drift, ToF σ 8 mm, camera σ 3 mm / 1°, card error 4 %, product error 24 %) | no rule violation | **M1 mean 78.5, M2 mean 95.2; 0 violations; 0.2 / 0.7 minor collisions per run** |
+
+Scores exclude the Surprise Rule (+50 per mission). The simulator applies the official scoring
+tables (`src/wro_fe/sim_world.py`) to the final simulated state.
+
+**What the simulator does *not* prove:** real camera images, lighting, wheel slip on the actual
+mat, the stepper missing steps, or the box physics. These need Stages 1–4.
 
 ## Stage 1 – bench (robot on a stand, wheels off the ground)
 | ID | Test | Procedure | Pass criterion |
 |---|---|---|---|
-| T-B1 | Power | Main switch on, load the CPU (`stress -c 4`) + camera preview for 10 min | `vcgencmd get_throttled` = 0x0, 5 V rail ≥ 5.0 V, CPU < 75 °C |
-| T-B2 | Pico link | `mpremote` REPL; send `P` from the Pi | `A P` back; telemetry 50 Hz |
-| T-B3 | Watchdog | Send `V 300 0`, then kill the Python process | Wheels stop within 0.3 s; flags bit4 set |
-| T-B4 | Encoder direction/scale | Turn a wheel by hand exactly 10 turns | count ≈ +9 790 forward (±1 %), negative backward |
-| T-B5 | Speed PID | `V 200 0`, `V 400 0`, `V -150 0` | Steady state within ±5 % in < 0.3 s, no oscillation |
-| T-B6 | Servo calibration | Find `servo_center_us` (wheels straight) and `servo_us_per_deg` (measure ±20°) | Straight-line drift < 20 mm over 1 m (Stage 2) |
-| T-B7 | Lift homing + scale | `H`, then `L 100 60`, measure | Repeatable to ±0.2 mm over 10 cycles; 100.0 ± 0.5 mm |
-| T-B8 | Start button / LED / buzzer | Reboot | Two beeps, LED blinks, run starts only on button press |
+| T-B1 | Power | Main switch on; load the CPU (`stress -c 4`) and run a camera preview for 10 min | `vcgencmd get_throttled` = 0x0, 5 V rail ≥ 5.0 V, CPU < 75 °C |
+| T-B2 | Pico link | send `P` from the Pi | `A P` comes back; telemetry at 50 Hz |
+| T-B3 | Watchdog | Send `V 300 0`, then kill the Python process | Both wheels stop within 0.3 s; flags bit4 set |
+| T-B4 | **E-stop** | Wheels spinning at `V 300 0` and the lift moving, then press the mushroom | Everything stops **at once without software**; flags bit6 set; after releasing, nothing moves until a new command arrives |
+| T-B5 | Encoder direction and scale | Turn each wheel by hand exactly 10 turns forward | count ≈ +22 490 (±1 %) on both; negative backward |
+| T-B6 | Wheel-speed PI | `V 300 0`, `V 0 90`, `V -150 0` | steady state within ±5 % in < 0.3 s, no oscillation; with `V 0 90` the wheels turn in opposite directions |
+| T-B7 | Lift homing and scale | `H`, then `L 100 100`, measure | repeatable to ±0.2 mm over 10 cycles; 100.0 ± 0.5 mm |
+| T-B8 | Start button / LED / buzzer | Reboot | two beeps, LED blinks, the run starts only on a button press |
 
 ## Stage 2 – motion on the floor
 | ID | Test | Pass criterion |
 |---|---|---|
-| T-M1 | Drive 2 m straight (IMU heading hold) | Lateral error < 20 mm, distance error < 1 % |
-| T-M2 | Odometry square: 1 m × 1 m loop, 5 laps | End-point error < 50 mm; heading < 3° |
-| T-M3 | Minimum turning radius | Measured ≈ 208 mm (rear axle). Update `steer_max_deg` if not. |
-| T-M4 | `k_turn` 90° on the floor vs. `predict_k_turn` | End-pose difference < 25 mm. Otherwise tune the sim model's speed/servo lag (`hal/sim_io.py`). |
-| T-M5 | IMU drift: stand still 3 min | Yaw drift < 1° |
+| T-M1 | **Track calibration**: 10 spins on the spot (`turn_to` × 40 quarter turns) | IMU and encoder heading agree within 1 %; then set `track` |
+| T-M2 | Drive 2 m straight | lateral < 10 mm, distance < 1 % |
+| T-M3 | Odometry square 1 m × 1 m, 5 laps | end-point error < 40 mm; heading < 2° |
+| T-M4 | `turn_to` accuracy and drift | final error < 1°; the centre moves < 5 mm |
+| T-M5 | `shift_sideways(12)` | 12 ± 2.5 mm, heading unchanged (same as the sim test) |
+| T-M6 | IMU drift: stand still for 3 min | yaw drift < 1° |
 
-## Stage 3 – field (build the official field elements from the STL kit)
+## Stage 3 – field (official elements printed from the STL kit, official mat)
 | ID | Test | Pass criterion |
 |---|---|---|
-| T-F1 | **Measure the mat** and fill in `config/field.yaml` (racks, workbench, nodes) | Every "measure" value replaced |
-| T-F2 | **Aisle width vs. multi-point turn**: in each aisle, `k_turn` 90° at the slot line | No contact with the racks. If contact: reduce `leg_mm`, or approach from aisle ends. |
-| T-F3 | HSV calibration at the venue light (`tools/calibrate_hsv.py`) for box, shelf, cone, item | Masks clean at 5 test positions |
-| T-F4 | Box detection range/lateral accuracy at 100/200/400 mm | Range ±10 mm, lateral ±4 mm |
-| T-F5 | Fork height per level: tine underside vs. shelf surface | 3.5 ± 1 mm above the surface for workbench / L1 / L2 |
-| T-F6 | Single pick from L1 (robot placed by hand at the align pose) | 20/20 picks, box seated switch closes |
-| T-F7 | Single pick from L2 | ≥ 18/20 |
-| T-F8 | Place on the workbench | Box flat, legs fully on the bench, 20/20 |
-| T-F9 | Full approach + pick from START | ≥ 9/10 |
-| T-F10 | Dot cards: print the official cards, read each from the start pose 10 × | 100 % correct after the vote; < 3 s |
-| T-F11 | Cone re-planning: cone at each aisle entry | Robot detects, re-plans, never touches the cone |
-| T-F12 | Item classifier on the printed cube/cylinder/pyramid at 3 angles | ≥ 95 % |
+| T-F1 | **Check `config/field.yaml` on the real mat**: rack positions, cone squares, order areas, charging pads, zones (values marked [MAT]) | every value within ±10 mm, or corrected |
+| T-F2 | **Turn on the spot in each aisle at each unit with a box on the fork** | no contact; ≥ 15 mm of clearance seen from above |
+| T-F3 | **Station detection**: robot in A and in C, 10 × each | 20/20 correct; y within ±10 mm |
+| T-F4 | HSV calibration at the venue light (`tools/calibrate_hsv.py`): box, cone, product | clean masks at 5 positions |
+| T-F5 | Box detection range and lateral accuracy at 150/300/500 mm | range ±5 mm, lateral ±2 mm, tilt ±1° |
+| T-F6 | Gating: an empty unit with a box in the next row behind it | never reported as occupied; never used for re-localisation |
+| T-F7 | Pick from the middle level (robot placed by hand on the travel line) | 20/20, box-seated switch closes |
+| T-F8 | Place on the workbench | box completely on the bench (±10 mm across its depth), 20/20 |
+| T-F9 | Pick from the workbench (Mission 2 layout) and place in a rack unit | 20/20 completely on the level |
+| T-F10 | **Dot cards**: print the official PDF at 100 %, place 5 random cards, read from `read_A`/`read_C` | 100 % after the vote and plausibility check; < 4 s per group |
+| T-F11 | **Blocked aisles**: both layouts, 10 × each, from `cone_look` | 20/20 correct; on a wrong or uncertain reading the robot must never enter an aisle with cones |
+| T-F12 | Product classifier on the printed block/cylinder/pyramid in the official boxes, all 4 workbench positions | ≥ 95 % per look; 100 % after 3 looks |
 | T-F13 | Vision speed: `tools/bench_vision.py` | ≥ 25 fps |
 
 ## Stage 4 – full runs
 | ID | Test | Pass criterion |
 |---|---|---|
-| T-R1 | 20 full runs with random card/cone layouts (randomise as the Game Rules say) | Record score/time per run. Target: mean ≥ 70 % of the max score. |
+| T-R1 | 20 full runs of each mission with layouts randomised as in GaR p. 18, 22, 25 | record score and time per run; target mean ≥ 80/100 (M1), ≥ 85/100 (M2) |
 | T-R2 | Battery endurance: back-to-back runs until 10.2 V | ≥ 15 runs per charge |
 | T-R3 | Cold boot to READY | < 40 s |
-| T-R4 | Rules check: size in a 300 × 200 × 300 box (verify the 2027 limit), weight on a scale, radios off | Pass |
+| T-R4 | Rules check: size ≤ 500 × 500 × 500 mm, mass ≤ 6 kg (GR 5.6–5.8), one power switch, one start button, e-stop, radios off | pass |
