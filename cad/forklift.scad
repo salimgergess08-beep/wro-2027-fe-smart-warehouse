@@ -208,7 +208,8 @@ module assembly(carriage_z = 50) {     // carriage_z = tine underside height abo
 }
 
 // ---------------------------------------------------------------- part selector
-if (part == "assembly")            assembly();
+view_carriage_z = 50;              // tine height for renders/animation (-D view_carriage_z=...)
+if (part == "assembly")            assembly(view_carriage_z);
 else if (part == "base_plate")     base_plate();
 else if (part == "upper_deck")     upper_deck();
 else if (part == "caster_spacer_rear")  caster_spacer(31.5);
