@@ -9,6 +9,7 @@ An autonomous **forklift robot** for the WRO 2027 Future Engineers "Smart Wareho
 * Parts cost: **$622 of $700**.
 
 ### 📘 [Engineering Documentation (organised by the official 2027 rubric)](docs/06_engineering_documentation.md)
+### 🧭 [New here? Reading order for this repository](READING_ORDER.md)
 
 ![CAD render](cad/assembly_preview.png)
 
