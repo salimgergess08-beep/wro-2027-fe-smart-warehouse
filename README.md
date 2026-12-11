@@ -30,6 +30,8 @@ An autonomous **forklift robot** for the WRO 2027 Future Engineers "Smart Wareho
 
 ## Repository map
 ```
+code_mission_1.py           CODE MISSION 1 – Route Replanning: run this on the robot (or with --sim)
+code_mission_2.py           CODE MISSION 2 – Product Classification
 docs/
   official/                   official 2027 PDFs + text extracts (General Rules, Game Rules, Mat, Dot Cards, Rubric)
   01_rules_summary.md         Step 1 – rules summary with page numbers
@@ -57,7 +59,7 @@ deploy/     setup_pi.sh, wro-robot.service (autostart), competition_mode.sh
 tools/      bring-up on the robot (all also run with --sim): hw_check.py, teleop.py, motion_test.py,
             field_test.py, flash_pico.sh, calibrate_hsv.py, bench_vision.py
             PC: sim_batch.py, score_calc.py, bom_total.py, export_stl.sh, video/
-tests/      67 pytest tests (vision, planning, control, firmware, pin map, hardware layer, bring-up tools, full simulated runs)
+tests/      69 pytest tests (vision, planning, control, firmware, pin map, hardware layer, bring-up tools, full simulated runs)
 t-photos/ v-photos/ video/ schemes/ models/ other/   WRO template folders (photos/videos TODO)
 ```
 
@@ -65,8 +67,9 @@ t-photos/ v-photos/ video/ schemes/ models/ other/   WRO template folders (photo
 **On any PC (simulation):**
 ```bash
 pip install -r requirements.txt opencv-python-headless       # (adafruit-* packages are only needed on the Pi)
-python3 -m pytest -q                                                       # 67 tests
-PYTHONPATH=src python3 -m wro_fe.main --sim --mission 1 --seed 3 --no-wait # one simulated run, scored
+python3 -m pytest -q                                                       # 69 tests
+python3 code_mission_1.py --sim --no-wait --seed 3                        # CODE MISSION 1, one simulated run, scored
+python3 code_mission_2.py --sim --no-wait --seed 3                        # CODE MISSION 2
 PYTHONPATH=src python3 tools/sim_batch.py 2 20                             # 20 random Mission 2 setups
 WRO_SIM_STRESS=2 PYTHONPATH=src python3 tools/sim_batch.py 1 20            # same with doubled noise
 python3 tools/score_calc.py      # expected score per strategy
@@ -77,7 +80,8 @@ bash tools/export_stl.sh         # re-export STLs and renders (needs OpenSCAD)
 **On the robot:** follow [`docs/07_bringup_guide.md`](docs/07_bringup_guide.md) step by step. Short version:
 1. Wire it as in `config/pins.yaml` / `docs/07` §0, then `sudo bash deploy/setup_pi.sh` and `bash tools/flash_pico.sh`.
 2. `sudo systemctl stop wro-robot`, then `python3 tools/hw_check.py` (bench), `tools/teleop.py`, `tools/motion_test.py …` (calibration).
-3. On the map: `python3 tools/field_test.py station | cards | cones | pick U5 | trip U5 | mission 1`.
+3. On the map: `python3 tools/field_test.py station | cards | cones | pick U5 | trip U5`, then the full runs:
+   **`python3 code_mission_1.py`** and **`python3 code_mission_2.py`** (they wait for the start button).
 4. Competition: `sudo bash deploy/competition_mode.sh on 1`, power on: two beeps, LED blinks. Press start.
 
 ## Results so far (simulation, official field and scoring, Surprise Rule excluded)
@@ -100,7 +104,7 @@ Strategy estimate including real-world risk: **≈150 of 200** (`docs/03_strateg
   * station detection, dot-card reading, cone / blocked-aisle detection, A* re-planning;
   * precise pick and place with visual re-localisation, product classification;
   * adaptive time management and parking.
-* Simulator with collisions, rule violations and the official scorer; 67 tests.
+* Simulator with collisions, rule violations and the official scorer; 69 tests.
 * Pi setup with autostart (systemd), competition mode script, test plan, engineering documentation.
 
 ## ⚠️ Untested (needs the real robot)

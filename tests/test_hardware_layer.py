@@ -205,3 +205,13 @@ def test_motion_and_field_tools_sim(capsys):
     assert field_test.main(["station", "--sim", "--station", "C"]) == 0
     out = capsys.readouterr().out
     assert "turn to  +90" in out and '"station": "C"' in out
+
+
+@pytest.mark.parametrize("n", [1, 2])
+def test_code_mission_programs(n):
+    import subprocess
+
+    r = subprocess.run([sys.executable, str(ROOT / f"code_mission_{n}.py"), "--sim", "--no-wait", "--seed", "3"],
+                       capture_output=True, text=True, timeout=300, cwd=ROOT)
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert f"'mission': {n}" in r.stdout and "'collisions': 0" in r.stdout

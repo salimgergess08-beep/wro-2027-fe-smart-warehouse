@@ -225,16 +225,25 @@ correct `config/field.yaml` (the values marked `[MAT]`, test T-F1) before changi
 
 ## 7. Full runs, then competition
 
+The two competition programs are at the top of the repository:
+
+| File | Mission |
+|---|---|
+| **`code_mission_1.py`** | CODE MISSION 1 – Route Replanning |
+| **`code_mission_2.py`** | CODE MISSION 2 – Product Classification |
+
 ```bash
-python3 tools/field_test.py mission 1         # Route Replanning, the full 2 min run
-python3 tools/field_test.py mission 2         # Product Classification
+python3 code_mission_1.py           # waits for the start button, then the full 2 min run
+python3 code_mission_2.py
+python3 code_mission_1.py --no-wait # start at once (testing)
+python3 tools/field_test.py mission 1   # the same run with the event printout of the field tests
 ```
 Record the score with `tools/score_calc.py` and the run log for every attempt (Stage 4 of
 `05_test_plan.md`). When the runs are reliable:
 
 ```bash
 sudo systemctl start wro-robot                # the real start-up path: wait for the start button
-sudo bash deploy/competition_mode.sh on 1     # radios off, mission 1 selected, service restarted
+sudo bash deploy/competition_mode.sh on 1     # radios off, CODE MISSION 1 runs at power-on (2 = CODE MISSION 2)
 sudo bash deploy/competition_mode.sh off      # back to development
 ```
 

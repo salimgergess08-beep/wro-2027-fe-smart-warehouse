@@ -14,7 +14,7 @@ case "${1:-}" in
     if [[ -n "${2:-}" ]]; then
       [[ "$2" == 1 || "$2" == 2 ]] || { echo "mission must be 1 or 2"; exit 1; }
       sed -i "s/^mission: .*/mission: $2/" "$REPO/config/mission_sequence.yaml"
-      echo "mission program set to $2 ($( [[ $2 == 1 ]] && echo 'Route Replanning' || echo 'Product Classification'))"
+      echo "CODE MISSION $2 selected ($( [[ $2 == 1 ]] && echo 'Route Replanning' || echo 'Product Classification')): same program as code_mission_$2.py"
     fi
     systemctl restart wro-robot || true;;
   off) rfkill unblock wifi; rfkill unblock bluetooth; echo "radios ON (development mode)";;
