@@ -6,6 +6,8 @@ adafruit-blinka>=8
 adafruit-circuitpython-bno08x>=1.2
 adafruit-circuitpython-vl53l1x>=1.2
 adafruit-circuitpython-ina219>=3.4
+adafruit-circuitpython-bno055>=5.4     # Robot 4 IMU
+adafruit-circuitpython-vl53l0x>=3.6    # Robot 4 front ToF
 # development / tests (any PC)
 mpremote>=1.22     # copies the firmware to the Pico (tools/flash_pico.sh)
 pytest>=7

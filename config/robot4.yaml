@@ -1,0 +1,89 @@
+# Robot 4 "Belt + Claw" parameters. Units: mm, degrees, seconds.
+# Geometry origin = turning centre (midpoint of the drive wheels = axle), x forward, y left.
+#
+# Tags:  [notes] = from the project notes (Robot 4 description)
+#        [GUESS] = not in the notes; check against ROBOT4_SPEC.md / build/sim/belt4.js and the real robot
+# When ROBOT4_SPEC.md and this file disagree, the spec wins: change the value here.
+robot: 4
+name: "Robot 4 Belt + Claw"
+
+envelope:
+  size_mm: [336, 247, 443]         # [notes] length, width, height
+  corner_radius: 198               # [notes] farthest body point from the turning centre
+geometry:
+  track: 234                       # [notes] wheel centre to wheel centre (calibrate: 10 spins on the spot)
+  wheel_d: 70                      # [notes]
+  counts_per_rev: 1496.0           # [GUESS] JGA25-370: 11 PPR Hall x4 x 34:1 gearbox. CHECK the gear ratio on your motor label
+  r_max: 198                       # [notes] corner radius
+  body_front: 155                  # [GUESS] full-width front of the chassis (|y| <= 123.5)
+  body_rear: 155                   # [GUESS] rear of the chassis (rear casters)
+  half_width: 123.5                # [notes] 247 / 2
+  nose_x: 181                      # [GUESS] front of the belt nose (336 - 155); the nose is 84 wide and passes under the 135 shelf
+  nose_half_width: 42              # [notes] belt 84 wide
+  camera_x: 40                     # [GUESS] lens position, forward of the turning centre (crossbar)
+  camera_height: 430               # [GUESS] lens height (crossbar near the 443 mm top)
+  camera_pitch_deg: 35             # [notes] tilted 35 deg down
+  tof_front_x: 181                 # [GUESS] VL53L0X at the belt nose, looking forward, ~55 mm high
+belt:                              # rubber conveyor on top, N20 motor on the TB6612 A channel
+  top_mm: 64                       # [notes] belt top height
+  width: 84                        # [notes]
+  roller_front_x: 181              # [GUESS] = nose_x (rollers 256 apart [notes])
+  roller_rear_x: -75               # [GUESS] 181 - 256
+  place_front_x: 120               # [notes] box centre of the front place
+  place_rear_x: -15                # [notes] box centre of the rear place (135 mm behind)
+  speed: 120.0                     # [GUESS] mm/s of the belt surface at duty `duty` (measure: tools/robot4_test.py belt)
+  duty: 0.8
+  roll_off_mm: 135                 # belt run that drops the front box off the nose (front -> rear spacing)
+bench_unload:                      # Mission 1 roll-off method [notes]
+  nose_gap: 6                      # stop with the belt nose 6 mm before the bench edge
+  creep: 14                        # after the roll-off, creep 14 mm to push the box fully on
+  back_off: 60                     # then reverse this far before turning
+claw:
+  # Lift coordinate used everywhere = height of the BOTTOM of a gripped box above the mat.
+  lift_offset: 40.0                # [GUESS] box bottom height when the carriage is on its home switch
+  lift_travel: 300.0               # [GUESS] carriage travel above home (needs 315 + 12 - 40 = 287)
+  lift_mm_per_count: 0.005348      # [GUESS] T8 lead 8 mm / (11 PPR x4 x 34:1). CHECK lead (T8x8 or T8x2) and ratio
+  lift_speed: 60.0                 # [GUESS] mm/s
+  slide_max: 110                   # [notes] claw slides 0-110 mm forward
+  claw_x0: 120                     # [notes] claw centre at slide 0 = above the front belt place
+  slide_mm_per_count: 0.0952       # [GUESS] GT2 20T (40 mm/rev) / (7 PPR x4 x 15:1 N20). CHECK
+  slide_speed: 150.0               # [GUESS] mm/s (N20 ~300 rpm x 40 mm/rev = 200 mm/s free)
+  servo_open_deg: 40               # [GUESS] MG90S angle with the jaws fully open (~104 mm gap)
+  servo_close_deg: 112             # [GUESS] angle that squeezes the 80 mm box on the red pads
+  servo_time_s: 0.25               # time to open or close
+  jaw_lateral_tol: 10              # [GUESS] box may be this far off-centre across the jaws (open gap 104 - 80) / 2 - 2
+  grip_max_offset: 30              # [GUESS] box centre may be this far ahead/behind the claw centre and still be held
+  grip_z_tol: 8                    # [GUESS] box bottom vs claw bottom height tolerance when closing
+  shelf_clear: 12                  # lift the box this far off a shelf / the bench before moving it
+  carry_bottom: 122                # claw box bottom while driving (belt box top = 64 + 50 = 114)
+  release_drop: 4                  # lower this far below the support before opening (box sits on it)
+rack:
+  advance: 25                      # [ours] drive this far toward the rack before reaching in (chassis front stops 20 mm before the rack)
+  place_advance: 30                # [ours] when placing (Mission 2): the full 110 mm slide then reaches the row centre
+  lateral_tol: 6                   # [ours] lateral alignment needed before reaching in (jaw tolerance 10)
+drive:
+  cruise_speed: 550                # [GUESS] mm/s on open routes
+  aisle_speed: 350
+  approach_speed: 120              # final approach
+  turn_rate: 170                   # deg/s for turns on the spot
+  max_accel: 600                   # mm/s^2 (3 boxes on top: keep it gentle)
+  max_ang_accel: 650               # deg/s^2
+serial:
+  port: /dev/ttyAMA0
+  baud: 921600
+camera:                            # Camera Module 3 (standard lens) [notes]
+  size: [640, 480]
+  fps: 40
+  exposure_us: 8000                # fixed exposure: lock it at calibration
+  analogue_gain: 2.0
+  awb_gains: [1.9, 1.6]            # fixed white balance (red, blue)
+  hfov_deg: 66                     # Camera Module 3 standard: 66 deg horizontal
+  vfov_deg: 41                     # 41 deg vertical
+safety:
+  min_battery_v: 10.8              # [GUESS] 12 V pack (3S Li-ion?) - set from the real battery type
+  run_time_limit_s: 180            # GR p.18 §10.1
+  park_reserve_s: 15
+  trip_estimate_s: 40              # prior for one trip (3 boxes); replaced by the measured mean
+logging:
+  dir: /home/pi/runs
+  save_images: true

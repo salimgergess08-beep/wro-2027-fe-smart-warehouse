@@ -33,11 +33,12 @@ def parse_telemetry(line: str) -> Telemetry | None:
 
 
 class PicoLink:
-    def __init__(self, port: str = "/dev/ttyAMA0", baud: int = 921600):
+    def __init__(self, port: str = "/dev/ttyAMA0", baud: int = 921600, parse=None, tel=None):
         import serial  # pyserial; imported here so the simulator does not need it
 
         self.ser = serial.Serial(port, baud, timeout=0.05)
-        self.tel = Telemetry()
+        self.parse = parse or parse_telemetry       # Robot 4 passes its own telemetry parser
+        self.tel = tel if tel is not None else Telemetry()
         self.last_rx = 0.0
         self.acks: list[str] = []
         self._lock = threading.Lock()
@@ -57,7 +58,7 @@ class PicoLink:
             while b"\n" in buf:
                 raw, buf = buf.split(b"\n", 1)
                 line = raw.decode(errors="replace").strip()
-                t = parse_telemetry(line)
+                t = self.parse(line)
                 with self._lock:
                     if t:
                         self.tel = t
