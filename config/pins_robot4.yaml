@@ -1,0 +1,50 @@
+# Robot 4 "Belt + Claw": every pin and bus address. ONE source of truth for the wiring.
+# Read by src/wro_fe/robot4/hal.py. The Pico firmware (firmware/pico_robot4/main.py) repeats the
+# Pico numbers; tests/test_robot4.py fails if the two disagree.
+# [GUESS] = our proposal, nothing is wired yet. Change it here AND in the firmware if you wire differently.
+
+pi:                                   # Raspberry Pi 5, BCM GPIO numbers (physical header pin in comments)
+  start_button: 5                     # pin 29 -> 22 mm start button -> GND (internal pull-up)
+  start_led: 6                        # pin 31 -> LED in the button (optional; leave unwired if none)
+  buzzer: null                        # no buzzer in the Robot 4 parts list (set a pin to add one)
+  pico_run: 26                        # pin 37 -> Pico RUN (pin 30); pulled low = Pico reset
+
+i2c:                                  # I2C-1 on pins 3 (SDA, GPIO2) and 5 (SCL, GPIO3), 3.3 V
+  bus: 1
+  frequency: 100000                   # BNO055 needs clock stretching: keep 100 kHz on the Pi 5
+  imu_bno055: 0x28                    # ADR pin low (Adafruit 2472 default)
+  power_ina219: 0x40
+  tof_vl53l0x: 0x29                   # front ToF at the belt nose
+
+uart:                                 # Pi 5 UART0: pin 8 (GPIO14, TX) -> Pico GP1 ; pin 10 (GPIO15, RX) <- Pico GP0
+  port: /dev/ttyAMA0                  # needs dtparam=uart0=on (deploy/setup_pi.sh does it)
+  baud: 921600
+
+pico:                                 # Raspberry Pi Pico GPx numbers (must match firmware/pico_robot4/main.py)
+  uart_tx: 0
+  uart_rx: 1
+  left_in1: 2                         # DRV8871 #1 IN1 (PWM 20 kHz) - left wheel
+  left_in2: 3                         # DRV8871 #1 IN2
+  right_in1: 4                        # DRV8871 #2 IN1 - right wheel
+  right_in2: 5                        # DRV8871 #2 IN2
+  enc_left_a: 6                       # JGA25-370 Hall encoders, powered at 3.3 V (or 5 V through dividers)
+  enc_left_b: 7
+  enc_right_a: 8
+  enc_right_b: 9
+  lift_in1: 10                        # DRV8871 #3 IN1 - lift motor (JGA25-370 + T8 lead screw)
+  lift_in2: 11                        # DRV8871 #3 IN2
+  enc_lift_a: 12
+  enc_lift_b: 13
+  lift_home: 14                       # lift bottom limit switch -> GND (NO contact)
+  slide_home: 15                      # claw slide rear limit switch -> GND (NO contact)
+  belt_pwm: 16                        # TB6612FNG PWMA - belt N20
+  slide_pwm: 17                       # TB6612FNG PWMB - claw slide N20 (same PWM slice as GP16, other channel)
+  belt_in1: 18                        # TB6612FNG AIN1
+  belt_in2: 19                        # TB6612FNG AIN2
+  slide_in1: 20                       # TB6612FNG BIN1
+  slide_in2: 21                       # TB6612FNG BIN2     (TB6612 STBY: tie to 3.3 V)
+  servo: 22                           # MG90S signal (servo powered from the 5 V buck, common GND)
+  led: 25                             # on-board LED (heartbeat)
+  enc_slide_a: 26                     # N20 encoder (used as digital inputs)
+  enc_slide_b: 27
+  vmot_sense: 28                      # ADC2: motor supply after the e-stop, 47k/10k divider

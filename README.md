@@ -18,6 +18,13 @@ An autonomous **forklift robot** for the WRO 2027 Future Engineers "Smart Wareho
 > Every result in this repository comes from **simulation or calculation**. The robot has not
 > been built or run on a real mat.
 
+## 🤖 Robot 4 "Belt + Claw" (our chosen robot)
+Mission code for Robot 4 (Pi 5 + Pico, belt + claw, 3 boxes per trip) lives next to the forklift
+code: **[`docs/08_robot4_software.md`](docs/08_robot4_software.md)** explains how it works and how
+to run it. Programs: `robot4_mission_1.py`, `robot4_mission_2.py` (add `--sim --no-wait` on a PC);
+firmware `firmware/pico_robot4/main.py`; settings `config/robot4.yaml`, `config/pins_robot4.yaml`.
+Simulation only so far (30 setups: Mission 1 ≈ 99 / 100, Mission 2 ≈ 95 / 100).
+
 ## Robot overview
 | Subsystem | What | Code / files |
 |---|---|---|
